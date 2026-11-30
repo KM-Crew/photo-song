@@ -34,7 +34,7 @@ const slideHtml = (s, img) => `<!doctype html><html lang="ko"><head><meta charse
   .phone{position:absolute;left:50%;transform:translateX(-50%);top:${s.brand ? 540 : 400}px;width:640px;border-radius:64px 64px 0 0;padding:18px 18px 0;background:#17151f;box-shadow:0 30px 80px rgba(70,40,160,.28)}
   .phone img{display:block;width:604px;border-radius:48px 48px 0 0}
 </style></head><body>
-  <div class="top">${s.brand ? `<div class="brand"><img src="data:image/svg+xml;base64,${ICON.toString('base64')}" alt="">색의 노래</div>` : ''}<h1>${s.head}</h1><p>${s.sub}</p></div>
+  <div class="top">${s.brand ? `<div class="brand"><img src="data:image/svg+xml;base64,${ICON.toString('base64')}" alt="">카르픽토리아</div>` : ''}<h1>${s.head}</h1><p>${s.sub}</p></div>
   <div class="phone"><img src="data:image/png;base64,${img.toString('base64')}" alt=""></div>
 </body></html>`;
 
