@@ -121,7 +121,7 @@ Router.on('/', root => {
     <section class="home split s73 center">
       <div class="stack">
         <h1>내 사진은<br>어떤 노래일까?</h1>
-        <p class="muted">사진을 넣으면 색과 분위기를 읽어 하프와 오르골로 연주한 20초 남짓한 노래를 들려줘요. 같은 사진은 언제나 같은 노래예요.</p>
+        <p class="muted">사진을 넣으면 색과 분위기를 읽어 하프·오르골·첼로로 연주한 20초 남짓한 노래를 들려줘요. 같은 사진은 언제나 같은 노래예요.</p>
         <label class="btn primary big block pick" id="pick">📷 사진 고르기<input type="file" accept="image/*" id="file"></label>
         <p class="small muted dropnote">사진을 이 창에 끌어다 놓거나 Ctrl+V로 붙여넣어도 돼요.</p>
         <p id="msg" class="small msg" role="status"></p>
@@ -141,7 +141,7 @@ Router.on('/', root => {
           <li><b>사진 분석</b> — 색, 밝기, 선과 무늬, 빛의 흐름을 읽어요</li>
           <li><b>분위기를 글로</b> — 읽은 것을 몇 문장으로 옮겨요</li>
           <li><b>음악 주문서</b> — 그 글로 악기·빠르기·음계를 정한 프롬프트를 써요</li>
-          <li><b>음원 생성</b> — 주문서대로 하프·오르골 멜로디에 통기타·피아노 반주로 연주해요</li>
+          <li><b>음원 생성</b> — 주문서대로 하프·오르골·첼로 멜로디에 통기타·피아노 반주로 연주해요</li>
         </ol>
       </div>
     </section>`);

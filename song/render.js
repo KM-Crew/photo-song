@@ -3,6 +3,7 @@
 //   통기타·하프·콘트라베이스: 줄 모델(잡음으로 튕긴 줄이 지연선을 돌며 잦아드는 방식, Karplus–Strong 확장형)
 //   피아노: 배음마다 따로 잦아드는 합성(줄 굳기 때문에 살짝 높아지는 배음, 두 줄의 미세한 어긋남, 해머 소리)
 //   오르골: 쇠 빗살 한 가닥이 핀에 튕겨 우는 소리. 외팔보 진동의 배음(1 · 6.27 · 17.55배)은 금방 사라지고 기음이 길게 남는다
+//   첼로: 활로 켜는 줄. 배음을 하나씩 계산해 더하고, 몸통 울림·비브라토·활 잡음을 입힌 지속음(사용자 지시 2026-11-30: 부드러운 저음 멜로디)
 //   셰이커: 걸러 낸 잡음
 // 음이 넘어갈 때 딱딱하지 않게: 앞 음의 여운이 다음 음과 겹쳐 이어지고(곡의 기운이 고요할수록 길게, 반주는 짧게),
 // 같은 음을 다시 치면 앞 음을 부드럽게 멈추고, 사라질 때는 지수 곡선으로,
@@ -36,7 +37,9 @@
   var pianoT60 = function (midi) { return clamp(7 * Math.pow(2, -(midi - 40) / 16), 1.0, 8); };
   var boxT60 = function (midi) { return clamp(4.8 * Math.pow(2, -(midi - 72) / 18), 1.8, 6); };
 
+  var CELLO_SEC = 3.4;
   function noteSeconds(inst, midi) {
+    if (inst === 'cello') return CELLO_SEC;
     if (inst === 'piano') return Math.min(2.4, pianoT60(midi) * 0.9);
     if (inst === 'musicbox') return Math.min(3.4, boxT60(midi) * 0.8);
     var P = STRING[inst] || STRING.guitar;
@@ -136,9 +139,44 @@
     return finishNote(out, sr);
   }
 
-  // inst: 'guitar' | 'harp' | 'bass' | 'piano' | 'musicbox', velB: 0 여리게 · 1 보통 · 2 세게
+  // 첼로: 활이 줄을 붙잡았다 놓기를 되풀이해(헬름홀츠 운동) 배음이 1/k 로 고르게 선다. 배음마다 위상을 돌려 더한다(발진기 노드 아님).
+  // 첼로다움은 몸통: 배음이 몸통 울림(200·420Hz, 2.3kHz 언저리)을 지나며 세기가 정해지고, 비브라토 때 그 세기가 일렁인다.
+  // 활을 천천히 대며 차오르고(여릴수록 느리게), 활 압력이 살짝 흔들리고, '쓱' 하는 활 잡음은 아주 작게. 음 길이는 재생 쪽에서 정한다(3초 넘게 켜면 스스로 잦아듦)
+  var CELLO_BODY = [[200, 50, 1], [420, 90, 0.7], [2300, 600, 0.45]];   // [가운데 Hz, 폭, 세기]
+  function celloNote(out, sr, midi, velB) {
+    var f0 = freq(midi), n = out.length, K = Math.max(1, Math.min(16, Math.floor(4000 / f0))), cut = [1300, 1900, 2700][velB], rise = [0.16, 0.12, 0.09][velB];
+    var r = lcg(606000 + midi), ph = [r(), r(), r(), r()].map(function (v) { return v * 2 * Math.PI; });
+    var body = function (f) { var g = 0.3; CELLO_BODY.forEach(function (p) { var x = (f - p[0]) / p[1]; g += p[2] / (1 + x * x); }); return g * Math.exp(-f / cut); };
+    var zr = new Float64Array(K + 1), zi = new Float64Array(K + 1), amp = new Float64Array(K + 1), k, i, B = 32;
+    for (k = 1; k <= K; k++) { var a0 = r() * 2 * Math.PI; zr[k] = Math.cos(a0); zi[k] = Math.sin(a0); }
+    var fadeAt = CELLO_SEC - 0.8;
+    for (var b0 = 0; b0 < n; b0 += B) {
+      var t = b0 / sr, b1 = Math.min(n, b0 + B);
+      var vd = 13 * clamp((t - 0.18) / 0.4, 0, 1);                                            // 비브라토는 0.2초 뒤부터 서서히(±13센트, 5.2Hz)
+      var cents = vd * Math.sin(2 * Math.PI * 5.2 * t + ph[0]) + 3 * Math.sin(2 * Math.PI * 0.37 * t + ph[1]);
+      var f = f0 * Math.pow(2, cents / 1200), dp = 2 * Math.PI * f / sr, wr = Math.cos(dp), wi = Math.sin(dp);
+      var env = (t < rise ? Math.pow(Math.sin(Math.PI / 2 * t / rise), 2) : 1) * (t > fadeAt ? 0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, (t - fadeAt) / 0.8)) : 1)
+        * (1 + 0.035 * Math.sin(2 * Math.PI * 0.8 * t + ph[2]) + 0.025 * Math.sin(2 * Math.PI * 2.1 * t + ph[3]));   // 활 압력의 작은 흔들림
+      var kr = 1, ki = 0;
+      for (k = 1; k <= K; k++) {
+        var nr = kr * wr - ki * wi; ki = kr * wi + ki * wr; kr = nr;                        // k번째 배음의 한 샘플 회전
+        var target = env * body(k * f) / k, a = amp[k], da = (target - a) / (b1 - b0), xr = zr[k], xi = zi[k];
+        for (i = b0; i < b1; i++) { var tr = xr * kr - xi * ki; xi = xr * ki + xi * kr; xr = tr; a += da; out[i] += a * xi; }
+        var m = 1 / Math.sqrt(xr * xr + xi * xi); zr[k] = xr * m; zi[k] = xi * m; amp[k] = target;
+      }
+    }
+    var nz = new Float64Array(n), rn = lcg(616000 + midi), lo = new Float64Array(n), g0 = 0;   // 활 잡음: 700Hz~3.5kHz 띠
+    for (i = 0; i < n; i++) nz[i] = lo[i] = rn() * 2 - 1;
+    soften(nz, 3500, sr, false); soften(lo, 700, sr, false);
+    for (k = 1; k <= K; k++) g0 += body(k * f0) / k;
+    for (i = 0; i < n; i++) { var tt = i / sr; out[i] += (nz[i] - lo[i]) * g0 * (0.05 * Math.exp(-tt / 0.06) + 0.02) * (tt < 0.01 ? tt / 0.01 : 1) * (tt > fadeAt ? Math.max(0, 1 - (tt - fadeAt) / 0.8) : 1); }
+    return finishNote(out, sr);
+  }
+
+  // inst: 'guitar' | 'harp' | 'bass' | 'piano' | 'musicbox' | 'cello', velB: 0 여리게 · 1 보통 · 2 세게
   function synthInto(out, sr, inst, midi, velB) {
     velB = clamp(velB | 0, 0, 2);
+    if (inst === 'cello') return celloNote(out, sr, midi, velB);
     if (inst === 'piano') return pianoNote(out, sr, midi, velB);
     if (inst === 'musicbox') return musicboxNote(out, sr, midi, velB);
     return stringNote(out, sr, midi, velB, STRING[inst] || STRING.guitar);
@@ -199,11 +237,14 @@
     piano:    { level: 0.6, acc: 0.55, ring: 0.4, rel: 0.35, roll: 0.012 },
     harp:     { level: 0.72, acc: 0.55, ring: -1, rel: 0.25, roll: 0.03 },
     musicbox: { level: 0.42, acc: 0.6, ring: -1, rel: 0.25, roll: 0.02 },
+    cello:    { level: 0.24, acc: 0.6, ring: 0.25, rel: 0.4, roll: 0.02 },   // 지속음이라 평균 세기가 커서 낮게(크롬 굽기에서 그 곡의 예전 오르골 판과 평균 세기가 같도록 맞춘 값)
     bass:     { level: 0.62, acc: 1, ring: 0.35, rel: 0.45, roll: 0 }
   };
   // 음표 길이 뒤에 남기는 여운(초)과 사라지는 시간: [고요, 보통, 풍성]. 다음 음과는 겹쳐 이어지되(딱딱하지 않게)
   // 반주가 끝까지 울려 가운데 구간에 소리가 겹겹이 쌓이지 않게 한다(사용자 지시 2026-11-30: 가운데가 과하게 풍성함)
   var TAIL = { lead: [1.6, 1.3, 1.1], comp: [1.2, 0.95, 0.75] }, FADE = { lead: 0.9, comp: 0.75 };
+  // 활로 켜는 첼로는 음표 길이만큼 소리가 이어지므로 여운을 짧게: 다음 음의 활이 차오르는 동안(0.1초 남짓) 앞 음이 잦아들며 겹쳐 이어진다
+  var BOW_TAIL = [0.3, 0.25, 0.2];
   // 최종 음량(압축 뒤), [고요, 보통, 풍성]. 사용자 지시 2026-11-30: 전체 음량을 그때(a0b8a01)의 80%로 → 예시 곡마다 평균 세기(RMS)가 그 판보다 약 −1.9dB 가 되게 맞춘 값
   var VOLUME = [0.57, 0.65, 0.73];   // 압축이 큰 소리를 더 누르므로 풍성한 곡을 조금 더 높게 잡아 곡마다 같은 비율로 줄게 함
   function biquad(ctx, type, f, gain, q) { var b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; if (gain != null) b.gain.value = gain; if (q != null) b.Q.value = q; return b; }
@@ -213,6 +254,7 @@
       : name === 'piano' ? [biquad(ctx, 'lowshelf', 180, 2), biquad(ctx, 'highshelf', 6000, -2)]
       : name === 'harp' ? [biquad(ctx, 'peaking', 220, 1.5, 1), biquad(ctx, 'highshelf', 4500, -4)]
       : name === 'musicbox' ? [biquad(ctx, 'highpass', 200, null, 0.7), biquad(ctx, 'peaking', 1000, 2, 0.9), biquad(ctx, 'highshelf', 7000, -3)]
+      : name === 'cello' ? [biquad(ctx, 'peaking', 230, 1.5, 1), biquad(ctx, 'highshelf', 4000, -4)]
       : name === 'bass' ? [biquad(ctx, 'peaking', 90, 3, 1), biquad(ctx, 'lowpass', 1400, null, 0.5)]
       : name === 'shaker' ? [biquad(ctx, 'bandpass', 6000, null, 0.8)] : [];
     var input = ctx.createGain(), last = input;
@@ -250,7 +292,7 @@
       var M = MIX[name] || MIX.piano, buf = noteBuffer(ctx, name, e.midi, velBucket(e.vel)), accomp = e.inst === 'comp' || e.inst === 'pad';
       var key = e.inst + '@' + e.t; inChord = key === lastKey ? inChord + 1 : 0; lastKey = key;
       if (accomp) t += inChord * M.roll;             // 화음은 낮은 음부터 살짝 굴려서(손으로 치듯)
-      var role = e.inst === 'lead' ? 'lead' : accomp ? 'comp' : '', tail = role ? TAIL[role][E] : e.inst === 'spark' ? -1 : M.ring, rel = role ? FADE[role] : M.rel;
+      var role = e.inst === 'lead' ? 'lead' : accomp ? 'comp' : '', tail = name === 'cello' ? BOW_TAIL[E] : role ? TAIL[role][E] : e.inst === 'spark' ? -1 : M.ring, rel = name === 'cello' ? M.rel : role ? FADE[role] : M.rel;
       var hold = tail < 0 ? buf.duration : Math.min(buf.duration, len + tail);
       var level = e.vel * M.level * (accomp ? M.acc : 1) * (0.94 + 0.12 * wobble(idx, 2));   // 세기도 ±6% 안에서 음마다 조금씩
       g.gain.setValueAtTime(level, t);
@@ -313,5 +355,5 @@
   }
 
   return { play: play, schedule: schedule, warm: warm, renderOffline: renderOffline, synthNote: synthNote, noteSeconds: noteSeconds, velBucket: velBucket, instOf: instOf,
-    INSTRUMENTS: ['guitar', 'piano', 'harp', 'musicbox', 'bass'], wavBytes: wavBytes, measure: measure, freq: freq };
+    INSTRUMENTS: ['guitar', 'piano', 'harp', 'musicbox', 'cello', 'bass'], wavBytes: wavBytes, measure: measure, freq: freq };
 });
