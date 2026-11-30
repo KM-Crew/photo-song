@@ -1,14 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a63f0"/><stop offset="1" stop-color="#5636c4"/></linearGradient></defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <g transform="translate(256 256) scale(1) translate(-256 -256)">
-    <g fill="#fff">
-      <ellipse cx="192" cy="268" rx="46" ry="34" transform="rotate(-22 192 268)"/>
-      <ellipse cx="336" cy="236" rx="46" ry="34" transform="rotate(-22 336 236)"/>
-      <rect x="218" y="92" width="18" height="176" rx="7"/>
-      <rect x="362" y="62" width="18" height="174" rx="7"/>
-      <polygon points="218,92 380,62 380,104 218,134"/>
-    </g>
-    <rect x="73" y="372" width="42" height="58" rx="14" fill="#FFD166"/><rect x="127" y="346" width="42" height="84" rx="14" fill="#FFA45B"/><rect x="181" y="360" width="42" height="70" rx="14" fill="#FF7B7B"/><rect x="235" y="330" width="42" height="100" rx="14" fill="#F45D9C"/><rect x="289" y="354" width="42" height="76" rx="14" fill="#C77DFF"/><rect x="343" y="338" width="42" height="92" rx="14" fill="#7FB2FF"/><rect x="397" y="366" width="42" height="64" rx="14" fill="#5EE0C8"/>
+  <rect width="512" height="512" rx="112" fill="#292435"/>
+  <g transform="translate(256 256) scale(1.2) translate(-256 -256)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="255" cy="257" r="121" stroke="#5a4f69" stroke-width="8"/>
+    <path d="M249 256 L148 154 M249 256 L106 224 M249 256 L348 138 M249 256 L398 222 M249 256 L209 402 M255 107 L372 226 L297 402" stroke="#ceb4e3" stroke-width="9"/>
+    <circle cx="255" cy="257" r="54" stroke="#ceb4e3" stroke-width="9"/>
+    <circle cx="256" cy="256" r="150" stroke="#ceb4e3" stroke-width="10"/>
   </g>
 </svg>

@@ -1,5 +1,5 @@
 // tools/brand.js — 카르픽토리아 아이콘·미리보기 그림을 직접 그려 PNG로 만든다(글꼴 이모지·남의 그림 없음).
-// 그림: 흰 음표(♫) + 사진에서 읽은 듯한 색 막대 7개 = "사진의 색이 노래가 된다".
+// 그림: 사용자가 만든 카르픽토리아 로고(조리개 모양 원)를 SVG 선으로 다시 그림.
 // 만드는 파일(저장소 루트): icon-512.png · icon-maskable-512.png(안전 영역 안) · icon-192.png · apple-touch-icon.png(180, 꽉 찬 사각)
 //                          favicon.png(64) · og.png(1200×630, 예시 '노을'을 실제로 분석한 사진·색 띠)
 // 실행: photo-song 폴더에서 `node tools/brand.js` (CHROME 환경 변수로 Chrome 지정, 글꼴은 Pretendard CDN)
@@ -8,22 +8,20 @@ const path = require('path'), fs = require('fs');
 const ROOT = path.resolve(__dirname, '..');
 const QA = process.env.QA_DIR || path.resolve(ROOT, '..', 'workspace', 'qa');
 
-const BARS = { colors: ['#FFD166', '#FFA45B', '#FF7B7B', '#F45D9C', '#C77DFF', '#7FB2FF', '#5EE0C8'], heights: [58, 84, 70, 100, 76, 92, 64] };
+// 사용자 로고(2026-11-30): 짙은 보라 바탕에 연보라 선. 바깥 원 + 옅은 안쪽 원 + 작은 가운데 원,
+// 가운데 살짝 왼쪽 한 점에서 다섯 갈래로 뻗는 선(조리개 날) + 위에서 오른쪽으로 꺾여 내려오는 선 하나.
+// 좌표는 사용자가 보여 준 로고 그림을 크게 확대해 읽은 값(바깥 원 반지름 150, 512 기준 가운데 256,256)
+const LOGO = { bg: '#292435', line: '#ceb4e3', faint: '#5a4f69' };
+const LOGO_LINES = 'M249 256 L148 154 M249 256 L106 224 M249 256 L348 138 M249 256 L398 222 M249 256 L209 402 M255 107 L372 226 L297 402';
 // size: 그릴 크기, round: 모서리 둥글기(512 기준), scale: 그림 크기(안전 영역용), transparent: 바깥 투명
 function iconSvg({ round = 112, scale = 1 } = {}) {
-  const bars = BARS.colors.map((c, i) => { const h = BARS.heights[i], x = 73 + i * 54; return `<rect x="${x}" y="${430 - h}" width="42" height="${h}" rx="14" fill="${c}"/>`; }).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a63f0"/><stop offset="1" stop-color="#5636c4"/></linearGradient></defs>
-  <rect width="512" height="512" rx="${round}" fill="url(#bg)"/>
-  <g transform="translate(256 256) scale(${scale}) translate(-256 -256)">
-    <g fill="#fff">
-      <ellipse cx="192" cy="268" rx="46" ry="34" transform="rotate(-22 192 268)"/>
-      <ellipse cx="336" cy="236" rx="46" ry="34" transform="rotate(-22 336 236)"/>
-      <rect x="218" y="92" width="18" height="176" rx="7"/>
-      <rect x="362" y="62" width="18" height="174" rx="7"/>
-      <polygon points="218,92 380,62 380,104 218,134"/>
-    </g>
-    ${bars}
+  <rect width="512" height="512" rx="${round}" fill="${LOGO.bg}"/>
+  <g transform="translate(256 256) scale(${scale}) translate(-256 -256)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="255" cy="257" r="121" stroke="${LOGO.faint}" stroke-width="8"/>
+    <path d="${LOGO_LINES}" stroke="${LOGO.line}" stroke-width="9"/>
+    <circle cx="255" cy="257" r="54" stroke="${LOGO.line}" stroke-width="9"/>
+    <circle cx="256" cy="256" r="150" stroke="${LOGO.line}" stroke-width="10"/>
   </g>
 </svg>`;
 }
@@ -71,12 +69,12 @@ const ogHtml = () => `<!doctype html><html lang="ko"><head><meta charset="utf-8"
       await page.screenshot({ path: path.join(ROOT, file), omitBackground: !!transparent, clip: { x: 0, y: 0, width: size, height: size } });
       console.log(file, size + '×' + size);
     };
-    await shot(iconSvg(), 512, 'icon-512.png', true);
-    await shot(iconSvg({ round: 0, scale: 0.74 }), 512, 'icon-maskable-512.png', false);   // 안전 영역(가운데 지름 80%) 안에 그림
-    await shot(iconSvg(), 192, 'icon-192.png', true);
-    await shot(iconSvg({ round: 0, scale: 0.88 }), 180, 'apple-touch-icon.png', false);    // 아이폰이 스스로 모서리를 깎음
-    await shot(iconSvg(), 64, 'favicon.png', true);
-    fs.writeFileSync(path.join(ROOT, 'tools', 'icon.svg'), iconSvg());
+    await shot(iconSvg({ scale: 1.2 }), 512, 'icon-512.png', true);
+    await shot(iconSvg({ round: 0, scale: 1.15 }), 512, 'icon-maskable-512.png', false);   // 안전 영역(가운데 지름 80%) 안에 그림(로고 지름 345 < 410)
+    await shot(iconSvg({ scale: 1.2 }), 192, 'icon-192.png', true);
+    await shot(iconSvg({ round: 0, scale: 1.12 }), 180, 'apple-touch-icon.png', false);    // 아이폰이 스스로 모서리를 깎음
+    await shot(iconSvg({ scale: 1.3 }), 64, 'favicon.png', true);
+    fs.writeFileSync(path.join(ROOT, 'tools', 'icon.svg'), iconSvg({ scale: 1.2 }));
 
     // 미리보기 그림: 예시 '노을'을 앱과 같은 모듈로 분석해 사진·색 띠·멜로디 높이를 그린다
     await page.setViewport({ width: 1200, height: 630, deviceScaleFactor: 1 });

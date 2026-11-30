@@ -8,7 +8,7 @@
   "start_url": "./#/",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f8f6fc",
+  "background_color": "#f1ece2",
   "theme_color": "#f1ece2",
   "categories": ["music", "entertainment", "photo"],
   "icons": [
