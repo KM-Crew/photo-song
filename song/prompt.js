@@ -60,11 +60,11 @@
   function title(seed) { return feelOf(seed) + ' ' + BACK[C.tempo(seed)]; }
 
   /* ---------- ③ 음악 주문서(프롬프트) ---------- */
-  // 실제로 울리는 것만 적는다: 오르골(쇠 빗살) · 줄(하프·통기타·콘트라베이스) · 건반(피아노)
+  // 실제로 울리는 것만 적는다: 오르골(쇠 빗살) · 줄(하프·통기타·첼로·콘트라베이스) · 건반(피아노)
   function body(spec) {
     var used = [spec.lead, spec.comp, spec.bass, spec.spark], has = function (k) { return used.indexOf(k) >= 0; }, out = [];
     if (has('musicbox')) out.push('오르골');
-    if (has('harp') || has('guitar') || has('bass')) out.push('줄');
+    if (has('harp') || has('guitar') || has('cello') || has('bass')) out.push('줄');
     if (has('piano')) out.push('건반');
     return out.join('·');
   }
@@ -75,7 +75,7 @@
     var ga = function (w) { return w + josa(w, '이', '가'); };
     var lines = [
       AND[feel[0]] + ' ' + feel[1] + ' 분위기의 어쿠스틱 연주곡.',
-      ga(K[spec.lead]) + ' 멜로디를 맡고, ' + ga(K[spec.comp]) + ' ' + (spec.comp === 'piano' ? '화음으로' : '화음을 한 음씩 풀어서') + ' 받쳐 줍니다.',
+      ga(K[spec.lead]) + ' 멜로디를 ' + (spec.lead === 'cello' ? '낮고 부드럽게 ' : '') + '맡고, ' + ga(K[spec.comp]) + ' ' + (spec.lead === 'cello' ? '그 위에서 ' : '') + (spec.comp === 'piano' ? '화음으로' : '화음을 한 음씩 풀어서') + ' 받쳐 줍니다.',
       '3번째 마디부터 ' + K[spec.bass] + '가 낮은 음을 짚' + (spec.hat ? '고, ' + K[spec.hat] + '가 잔잔하게 박자를 더합니다.' : '습니다.'),
       C.NOTE_KO[seed.key] + (seed.mode === 'maj' ? ' 장조' : ' 단조') + ', ' + bpm + 'BPM(' + (lv <= 1 ? '느리게' : lv === 2 ? '걷는 빠르기' : '빠르게') + '), 8마디 · 약 ' + seconds + '초.',
       '멜로디는 사진을 왼쪽에서 오른쪽으로 읽은 빛의 높낮이를 따라가고, ' + (seed.peak + 1) + '번째 칸에서 가장 높이 올라갑니다. ' + ['처음부터 끝까지 여리게, 고요함을 지킵니다.', '가운데에서 조금 커졌다가 여리게 끝납니다.', '가운데에서 풍성해졌다가 여리게 끝납니다.'][E],

@@ -1,7 +1,7 @@
 // song/compose.js — 사진 특징 → 곡 설정값(씨앗) → 음표 이벤트 목록. 난수·시각을 쓰지 않는다(결정적).
 // 규칙의 근거는 color-melody docs/prep/03-sonification.md (1절 음악 규칙, 6-2절 대응표, 6-3절 설정값 형식, 7절 설명 문구).
 //   toSeed(features)        분석 결과를 구간 값으로 바꾼 '곡 설정값'. 공유 링크에 담을 값.
-//   arrange(seed)           악기 구성(음악 주문서의 악기 칸). 전자음 없이 하프·오르골·통기타·피아노·콘트라베이스·셰이커만 쓴다
+//   arrange(seed)           악기 구성(음악 주문서의 악기 칸). 전자음 없이 하프·오르골·첼로·통기타·피아노·콘트라베이스·셰이커만 쓴다
 //   compose(seed, method, spec)   'D' 분위기+스캔(추천안) / 'B' 스캔만 / 'A' 팔레트→멜로디(옛 방식). spec 은 악기 구성(없으면 arrange)
 //   explain(seed)           "왜 이런 소리가 났는지" 문장 목록
 // 음표 이벤트: { t: 시작(박), dur: 길이(박), midi, vel: 0~1, inst: 'lead'|'comp'|'bass'|'spark'|'hat' }
@@ -35,7 +35,7 @@
   var LEADS = ['piano', 'bell', 'pluck'];
   var BARS = 8, BEATS = 4;
   var NOTE_KO = ['도', '도#', '레', '레#', '미', '파', '파#', '솔', '솔#', '라', '라#', '시'];
-  var INST_KO = { guitar: '통기타', piano: '피아노', harp: '하프', musicbox: '오르골', bass: '콘트라베이스', shaker: '셰이커' };
+  var INST_KO = { guitar: '통기타', piano: '피아노', harp: '하프', musicbox: '오르골', cello: '첼로', bass: '콘트라베이스', shaker: '셰이커' };
   var NOTE_EN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
   // 구간 경계(초안, 시험 그림 14장으로 맞춘 값). 값 < 경계[0] 이면 0, ... 마지막 경계 이상이면 length
@@ -105,10 +105,11 @@
   // 설정값의 lead 이름(pluck·piano·bell)은 이미 보낸 링크 때문에 그대로 두고, 여기서 실제 악기로 옮긴다
   // 멜로디는 하프나 오르골(사용자 지시, 2026-11-30: 기계음 같고 음이 넘어갈 때 딱딱하다 → 부드럽게 울리는 악기로)
   //   따뜻한 색 → 하프 멜로디 + 통기타 반주 / 중간 → 오르골 멜로디 + 피아노 반주 / 차갑거나 어두운 색 → 오르골 멜로디 + 하프 반주
+  // 어둡거나 고요한 사진은 첼로가 낮은 음역에서 멜로디를 맡는다(사용자 지시 2026-11-30: 높은 음만 나옴 → 부드러운 저음 멜로디도). 반주 악기는 색대로
   var LEAD_INST = { pluck: 'harp', piano: 'musicbox', bell: 'musicbox' };
   var COMP_INST = { pluck: 'guitar', piano: 'piano', bell: 'harp' };
   function arrange(seed) {
-    var lead = LEAD_INST[seed.lead] || 'musicbox', E = energy(seed);
+    var E = energy(seed), lead = E === 0 || seed.register < 0 ? 'cello' : LEAD_INST[seed.lead] || 'musicbox';
     return {
       lead: lead,
       comp: COMP_INST[seed.lead] || 'piano',
@@ -183,7 +184,8 @@
       var section = bar < 2 ? 'intro' : bar < 6 ? 'dev' : 'close';
       var tones = [0, 2, 4].map(function (k) { return deg(scale, root - 12, ch + k); });
       var pcs = tones.map(function (m) { return ((m % 12) + 12) % 12; });
-      var low = tones.map(function (m) { return fold(m, 43, 67); }).sort(function (a, b) { return a - b; });
+      var cLo = arr.lead === 'cello' ? 55 : 43;              // 첼로 멜로디일 땐 반주를 한 옥타브 위로(낮은 멜로디를 가리지 않게)
+      var low = tones.map(function (m) { return fold(m, cLo, cLo + 24); }).sort(function (a, b) { return a - b; });
       var cv = function (beat) { return V(BASEV.comp * acc(beat) * shape(t0 + beat)); };
       chords.push(pcs);
       if (last) {                                           // 마지막 마디: 화음을 한 번에 길게
@@ -230,10 +232,11 @@
         ev.push({ t: t0 + hq / 2, dur: 0.25, midi: 0, vel: V((hq % 2 ? 0.08 : bar % 2 ? (hq % 4 === 2 ? 0.14 : 0.1) : 0.13) * shape(t0 + hq / 2), 0.05), inst: 'hat' });
       }
     }
-    if (arr.lead === 'musicbox') {                          // 오르골은 높은 음역(C4~C7)에서 운다: 멜로디 전체를 옥타브 단위로 올림(모양은 그대로)
+    if (arr.lead === 'musicbox' || arr.lead === 'cello') {  // 오르골은 높은 음역(C4~C7)으로 올리고, 첼로는 낮은 음역(A2 언저리부터)으로 내림(옥타브 단위, 모양은 그대로)
       var mel = ev.filter(function (e) { return e.inst === 'lead'; }), lo = 127, hi = 0, up = 0;
       mel.forEach(function (e) { lo = Math.min(lo, e.midi); hi = Math.max(hi, e.midi); });
-      while (lo + up < 64 && hi + up + 12 <= 96) up += 12;
+      if (arr.lead === 'musicbox') while (lo + up < 64 && hi + up + 12 <= 96) up += 12;
+      else while (lo + up - 12 >= 45) up -= 12;
       mel.forEach(function (e) { e.midi += up; });
     }
     var song = finish('D', seed, tempo(seed), seed.key, mode, seed.lead, ev, arr, chords);
@@ -295,7 +298,7 @@
     if (!seed.gray) out.push({ k: 'key', text: '가장 넓은 색이 이 곡의 중심음 \'' + NOTE_KO[seed.key] + '\'를 정했어요', color: '#' + seed.colors[0], detail: NOTE_EN[seed.key] + (seed.mode === 'maj' ? ' 장조' : ' 단조') });
     out.push({ k: 'scan', text: '사진을 왼쪽에서 오른쪽으로 읽었어요. 밝은 곳이 위에 있을수록 높은 음이 나고, 색이 진하거나 빛이 크게 바뀌는 칸에서는 음이 촘촘해져요', detail: '세로줄 16칸 → 8마디, 마디마다 리듬이 달라짐' });
     var ar = arrange(seed);
-    out.push({ k: 'lead', text: { pluck: '따뜻한 색이 많아 하프가 부드럽게 멜로디를 맡았어요', piano: '따뜻함과 차가움이 반반이라 맑은 오르골이 멜로디를 맡았어요', bell: '차갑거나 어두운 색이 많아 오르골이 잔잔하게 멜로디를 맡고 하프가 받쳐 줘요' }[seed.lead], detail: '멜로디 ' + INST_KO[ar.lead] + ' · 반주 ' + INST_KO[ar.comp] });
+    out.push({ k: 'lead', text: ar.lead === 'cello' ? '어둡거나 고요한 사진이라 첼로가 낮고 부드러운 음으로 멜로디를 맡았어요' : { pluck: '따뜻한 색이 많아 하프가 부드럽게 멜로디를 맡았어요', piano: '따뜻함과 차가움이 반반이라 맑은 오르골이 멜로디를 맡았어요', bell: '차갑거나 어두운 색이 많아 오르골이 잔잔하게 멜로디를 맡고 하프가 받쳐 줘요' }[seed.lead], detail: '멜로디 ' + INST_KO[ar.lead] + ' · 반주 ' + INST_KO[ar.comp] });
     return out;
   }
 
