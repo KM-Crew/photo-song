@@ -83,7 +83,9 @@ const slideHtml = (s, img) => `<!doctype html><html lang="ko"><head><meta charse
     // 녹화는 780×1688 창에 페이지를 2배 확대해서 연다(휴대폰 390 배치 그대로, 화면 전송이 배율 흉내를 무시하므로)
     const rec = await browser.newPage();
     await rec.setViewport({ width: PHONE.width * 2, height: PHONE.height * 2, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
-    await rec.evaluateOnNewDocument(() => { document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.zoom = '2'; }); });
+    // 확대(zoom 2)하면 vh 길이도 2배가 되므로, 사진 높이 제한을 실제 390×844 휴대폰과 같게 절반 값으로 덮어씀(안 그러면 곡 제목이 재생 단추 밑으로 밀림)
+    await rec.evaluateOnNewDocument(() => { document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.zoom = '2';
+      const st = document.createElement('style'); st.textContent = '.mobile .stage canvas{max-height:min(21vh,calc(50vh - 485px))!important}'; document.head.append(st); }); });
     await rec.goto(URL0 + '?rec=' + Date.now() + '#/', { waitUntil: 'load' }); await rec.waitForSelector('.sample canvas'); await rec.evaluate(() => document.fonts.ready);
     // Chrome 화면 전송(Page.startScreencast)으로 배율 2배 화면을 시각과 함께 받는다(puppeteer 녹화는 배율을 무시해 390px로 나옴)
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'photo-song-rec-')), wav = path.join(tmp, 'song.wav'), frames = [];
@@ -91,13 +93,21 @@ const slideHtml = (s, img) => `<!doctype html><html lang="ko"><head><meta charse
     cdp.on('Page.screencastFrame', f => { frames.push({ t: f.metadata.timestamp, data: f.data }); cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
     await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: PHONE.width * 2, maxHeight: PHONE.height * 2, everyNthFrame: 1 });
     const t0 = Date.now();
-    await wait(2200);
+    await wait(800);                                         // 첫 화면은 짧게(사용자 지시: 시작 화면 비율 줄이기)
     await makeSong(rec); await rec.waitForSelector('.songtitle');
     let start = null;
     for (let i = 0; i < 40 && start == null; i++) { start = await rec.evaluate(() => App.audio.playing ? Date.now() + (App.audio.playing.t0 - App.audio.ctx.currentTime) * 1000 : null); if (start == null) await wait(50); }
     const secs = await rec.evaluate(() => LabCompose.compose(App.cur.seed, 'D', LabPrompt.prompt(App.cur.seed).spec).seconds);
-    await wait(Math.max(0, start + secs * 1000 - Date.now()) + 300);
-    await rec.evaluate(() => { const w = document.querySelector('.why'); w.style.scrollMarginTop = '70px'; w.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    // 연주 화면을 15초 보여 준 뒤(노래는 계속 흐름) 소개 4단계로 내려가 천천히 끝까지 훑음(사용자 지시: 후반 소개글 비율 늘리기)
+    await wait(Math.max(0, start + Math.min(15000, secs * 1000) - Date.now()));
+    await rec.evaluate(() => new Promise(done => {
+      const w = document.querySelector('.why'); w.style.scrollMarginTop = '70px';
+      const at = (el, block) => { const s = scrollY; el.scrollIntoView({ block }); const y = scrollY; scrollTo(0, s); return y; };   // 확대 상태에서도 맞는 목표 위치
+      const y0 = scrollY, y1 = at(w, 'start'), y2 = Math.max(y1, at(document.querySelector('#again'), 'end'));
+      const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const anim = (a, b, ms) => new Promise(r => { const t0 = performance.now(); const f = now => { const k = Math.min(1, (now - t0) / ms); scrollTo(0, a + (b - a) * ease(k)); k < 1 ? requestAnimationFrame(f) : r(); }; requestAnimationFrame(f); });
+      anim(y0, y1, 1200).then(() => new Promise(r => setTimeout(r, 1800))).then(() => anim(y1, y2, 7500)).then(done);
+    }));
     await wait(Math.max(1500, 29500 - (Date.now() - t0)));
     const tEnd = Date.now() / 1000;
     await cdp.send('Page.stopScreencast');

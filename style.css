@@ -93,6 +93,8 @@ h1 { font-family: var(--serif); font-weight: 700; letter-spacing: -.02em; }
 .print figcaption { color: #2b2620; font-size: 26px; line-height: 1.2; text-align: center; padding: 6px 4px 2px; }
 .stage { position: relative; line-height: 0; overflow: hidden; }
 .stage canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 42vh; }
+/* 세로로 긴 사진: 곡 제목·요약이 아래 고정된 재생 단추에 가리지 않게 남은 화면 높이로 제한(사진 위 머리글·여백 + 제목·요약 + 재생 단추 ≈ 485px, 390×700 휴대폰에서 측정) */
+.mobile .stage canvas { max-height: min(42vh, calc(100vh - 485px)); max-height: min(42svh, calc(100svh - 485px)); }
 .scanbar { position: absolute; top: 0; bottom: 0; left: 0; width: 6.25%; background: rgba(255,255,255,.28); border-left: 2px solid #fff; border-right: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.35); pointer-events: none; }
 .scanbar[hidden] { display: none; }
 /* 16칸 띠 = 필름 한 줄(위아래 구멍) */
