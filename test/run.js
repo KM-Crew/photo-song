@@ -52,8 +52,9 @@ ok('D: 멜로디 리듬 — 이웃한 마디가 똑같지 않고, 곡마다 3종
 ok('D: 반주·베이스 리듬도 한 가지로 되풀이하지 않음(반주 2종 이상, 베이스 2종 이상)', songs.D.every(s => new Set(barsOf(s, 'comp', 0)).size >= 2 && new Set(barsOf(s, 'bass', 2)).size >= 2));
 ok('D: 마무리 마디(7번째)는 그 곡에서 가장 촘촘한 마디보다 성김, 도입 첫 마디 반주는 가장 단순한 틀', songs.D.every(s => { const n = b => s.events.filter(e => e.inst === 'lead' && Math.floor(e.t / 4) === b).length; return n(6) <= Math.max(n(2), n(3), n(4), n(5)); }));
 ok('D: 동시에 울리는 멜로디 음은 1개', songs.D.every(s => { const l = s.events.filter(e => e.inst === 'lead'); return l.every((e, i) => !i || l[i - 1].t + l[i - 1].dur <= e.t + 1e-9); }));
-ok('D: 음역(멜로디 48~91, 베이스 36~48, 반주 43~67)', songs.D.every(s => s.events.every(e => e.inst === 'lead' ? e.midi >= 48 && e.midi <= 91 : e.inst === 'bass' ? e.midi >= 36 && e.midi <= 48 : e.inst === 'comp' ? e.midi >= 43 && e.midi <= 67 : true)));
-ok('D: 악기 구성 — 전자음 없음(통기타·피아노·하프·콘트라베이스·셰이커만), 멜로디와 반주는 다른 악기', songs.D.every(s => s.events.every(e => ['guitar', 'piano', 'harp', 'bass', 'shaker'].includes(s.inst[e.inst])) && s.inst.lead !== s.inst.comp && s.events.every(e => R.instOf(s, e) === s.inst[e.inst])));
+ok('D: 음역(멜로디 하프 48~91·오르골 60~96, 베이스 36~48, 반주 43~67)', songs.D.every(s => s.events.every(e => e.inst === 'lead' ? (s.inst.lead === 'musicbox' ? e.midi >= 60 && e.midi <= 96 : e.midi >= 48 && e.midi <= 91) : e.inst === 'bass' ? e.midi >= 36 && e.midi <= 48 : e.inst === 'comp' ? e.midi >= 43 && e.midi <= 67 : true)));
+ok('D: 악기 구성 — 전자음 없음(하프·오르골·통기타·피아노·콘트라베이스·셰이커만), 멜로디와 반주는 다른 악기', songs.D.every(s => s.events.every(e => ['guitar', 'piano', 'harp', 'musicbox', 'bass', 'shaker'].includes(s.inst[e.inst])) && s.inst.lead !== s.inst.comp && s.events.every(e => R.instOf(s, e) === s.inst[e.inst])));
+ok('D: 멜로디는 하프 또는 오르골(따뜻한 색 = 하프+통기타, 중간 = 오르골+피아노, 차갑거나 어두움 = 오르골+하프), 오르골 멜로디는 60 이상(높은 음역)', songs.D.every((s, i) => { const k = seeds[i].lead, want = { pluck: 'harp/guitar', piano: 'musicbox/piano', bell: 'musicbox/harp' }[k]; return s.inst.lead + '/' + s.inst.comp === want && (s.inst.lead !== 'musicbox' || Math.min(...s.events.filter(e => e.inst === 'lead').map(e => e.midi)) >= 60); }));
 ok('D: 주문서의 악기 구성을 넘기면 그대로 연주, 안 넘겨도 같은 곡', seeds.every((s, i) => J(C.compose(s, 'D', P.prompt(s).spec)) === J(songs.D[i]) && C.compose(s, 'D', { lead: 'harp', comp: 'guitar' }).inst.lead === 'harp'));
 ok('D: 도입 2마디에는 베이스 없음, 절정 칸은 3~6마디 안(4~11번째 칸)', songs.D.every(s => s.events.every(e => e.inst !== 'bass' || e.t >= 8)) && seeds.every(s => s.peak >= 4 && s.peak <= 11));
 for (const m of C.METHODS) ok(`${m}: 길이 15~30초`, songs[m].every(s => s.seconds >= 15 && s.seconds < 30), [...new Set(songs[m].map(s => s.seconds))].sort((a, b) => a - b).join(', ') + '초');
@@ -116,7 +117,7 @@ ok('설명: "과학적으로"·"공감각" 같은 표현 없음', seeds.every(s 
 /* 8-2. 분위기 글 → 음악 주문서 */
 const moods = seeds.map(P.mood), orders = seeds.map(P.prompt);
 ok('분위기 글: 14장 모두 4문장·태그 4개·색 이름, 2번 = 같은 글', seeds.every((s, i) => { const m = moods[i]; return m.lines.length === 4 && m.tags.length === 4 && m.colors.length === s.colors.length && m.colors.every(c => c.name && /^#[0-9a-f]{6}$/.test(c.hex)) && !/undefined|NaN/.test(J(m)) && J(P.mood(s)) === J(m); }));
-ok('주문서: 14장 모두 6문장, 악기·조·빠르기·길이가 실제 곡과 같음', seeds.every((s, i) => { const o = orders[i], g = songs.D[i]; return o.lines.length === 6 && !/undefined|NaN/.test(o.text) && o.text.includes(C.INST_KO[g.inst.lead] + '가 멜로디') && o.text.includes(C.INST_KO[g.inst.comp]) && o.text.includes(g.bpm + 'BPM') && o.text.includes(C.NOTE_KO[g.key] + (g.mode === 'maj' ? ' 장조' : ' 단조')) && Math.abs(o.seconds - g.seconds) <= 1 && /셰이커/.test(o.text) === g.events.some(e => e.inst === 'hat') && J(o.spec) === J(g.inst); }));
+ok('주문서: 14장 모두 6문장, 악기·조·빠르기·길이가 실제 곡과 같음', seeds.every((s, i) => { const o = orders[i], g = songs.D[i]; return o.lines.length === 6 && !/undefined|NaN/.test(o.text) && o.text.includes(C.INST_KO[g.inst.lead] + P.josa(C.INST_KO[g.inst.lead], '이', '가') + ' 멜로디') && o.text.includes(C.INST_KO[g.inst.comp]) && o.text.includes(g.bpm + 'BPM') && o.text.includes(C.NOTE_KO[g.key] + (g.mode === 'maj' ? ' 장조' : ' 단조')) && Math.abs(o.seconds - g.seconds) <= 1 && /셰이커/.test(o.text) === g.events.some(e => e.inst === 'hat') && J(o.spec) === J(g.inst); }));
 ok('글: 전자음 악기 이름·과장 표현 없음', seeds.every((s, i) => !/종소리|신디|패드|과학|공감각|AI가/.test(moods[i].text + orders[i].text + J(C.explain(s)))));
 ok('글: 사진마다 달라짐(분위기 글 8종 이상, 주문서 10종 이상)', new Set(moods.map(m => m.text)).size >= 8 && new Set(orders.map(o => o.text)).size >= 10, `분위기 ${new Set(moods.map(m => m.text)).size}종, 주문서 ${new Set(orders.map(o => o.text)).size}종`);
 ok('글: 링크로 받은 설정값에서도 같은 글', seeds.every((s, i) => { const back = require(path.join(__dirname, '..', 'song', 'seedlink.js')); const s2 = back.decode(back.encode(s)); return J(P.mood(s2)) === J(moods[i]) && J(P.prompt(s2)) === J(orders[i]) && P.title(s2) === P.title(s); }));
@@ -130,9 +131,9 @@ const centsOff = (x, f0) => {   // 기음 근처 ±40센트를 1센트 간격으
   return bc;
 };
 const rmsOf = (x, a, b) => { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / (b - a)); };
-const probe = []; for (const inst of R.INSTRUMENTS) for (const m of (inst === 'bass' ? [36, 43, 48] : [48, 60, 72, 84, 91])) probe.push({ inst, m, x: R.synthNote(inst, m, 1, SR) });
+const probe = []; for (const inst of R.INSTRUMENTS) for (const m of (inst === 'bass' ? [36, 43, 48] : inst === 'musicbox' ? [60, 72, 84, 91, 96] : [48, 60, 72, 84, 91])) probe.push({ inst, m, x: R.synthNote(inst, m, 1, SR) });
 const off = probe.map(p => centsOff(p.x, R.freq(p.m)));
-ok('악기 음: 음정이 ±6센트 안(통기타·피아노·하프·콘트라베이스 18음)', off.every(c => Math.abs(c) <= 6), '어긋남 ' + Math.min(...off) + '~' + Math.max(...off) + '센트');
+ok('악기 음: 음정이 ±6센트 안(통기타·피아노·하프·오르골·콘트라베이스 23음)', off.every(c => Math.abs(c) <= 6), '어긋남 ' + Math.min(...off) + '~' + Math.max(...off) + '센트');
 ok('악기 음: 값이 모두 유한하고 최대 0.9, 처음·끝은 0 근처', probe.every(p => { let pk = 0; for (const v of p.x) { if (!Number.isFinite(v)) return false; pk = Math.max(pk, Math.abs(v)); } return pk > 0.85 && pk <= 0.9001 && Math.abs(p.x[0]) < 0.01 && Math.abs(p.x[p.x.length - 1]) < 0.01; }));
 ok('악기 음: 튕기거나 친 뒤 저절로 잦아듦(끝 20% 세기 < 처음 10%의 1/10)', probe.every(p => rmsOf(p.x, Math.floor(p.x.length * 0.8), p.x.length) < rmsOf(p.x, 0, Math.floor(p.x.length / 10)) / 10));
 ok('악기 음: 같은 음 2번 = 같은 소리, 세게 치면 다른 소리', probe.every(p => { const y = R.synthNote(p.inst, p.m, 1, SR); return y.length === p.x.length && y.every((v, i) => v === p.x[i]); }) && R.synthNote('guitar', 60, 2, SR).some((v, i) => v !== probe.find(p => p.inst === 'guitar' && p.m === 60).x[i]));
