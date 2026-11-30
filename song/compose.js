@@ -1,7 +1,7 @@
 // song/compose.js — 사진 특징 → 곡 설정값(씨앗) → 음표 이벤트 목록. 난수·시각을 쓰지 않는다(결정적).
 // 규칙의 근거는 color-melody docs/prep/03-sonification.md (1절 음악 규칙, 6-2절 대응표, 6-3절 설정값 형식, 7절 설명 문구).
 //   toSeed(features)        분석 결과를 구간 값으로 바꾼 '곡 설정값'. 공유 링크에 담을 값.
-//   arrange(seed)           악기 구성(음악 주문서의 악기 칸). 전자음 없이 통기타·피아노·하프·콘트라베이스·셰이커만 쓴다
+//   arrange(seed)           악기 구성(음악 주문서의 악기 칸). 전자음 없이 하프·오르골·통기타·피아노·콘트라베이스·셰이커만 쓴다
 //   compose(seed, method, spec)   'D' 분위기+스캔(추천안) / 'B' 스캔만 / 'A' 팔레트→멜로디(옛 방식). spec 은 악기 구성(없으면 arrange)
 //   explain(seed)           "왜 이런 소리가 났는지" 문장 목록
 // 음표 이벤트: { t: 시작(박), dur: 길이(박), midi, vel: 0~1, inst: 'lead'|'comp'|'bass'|'spark'|'hat' }
@@ -35,7 +35,7 @@
   var LEADS = ['piano', 'bell', 'pluck'];
   var BARS = 8, BEATS = 4;
   var NOTE_KO = ['도', '도#', '레', '레#', '미', '파', '파#', '솔', '솔#', '라', '라#', '시'];
-  var INST_KO = { guitar: '통기타', piano: '피아노', harp: '하프', bass: '콘트라베이스', shaker: '셰이커' };
+  var INST_KO = { guitar: '통기타', piano: '피아노', harp: '하프', musicbox: '오르골', bass: '콘트라베이스', shaker: '셰이커' };
   var NOTE_EN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
   // 구간 경계(초안, 시험 그림 14장으로 맞춘 값). 값 < 경계[0] 이면 0, ... 마지막 경계 이상이면 length
@@ -91,17 +91,21 @@
 
   /* ---------- 악기 구성 ---------- */
   // 설정값의 lead 이름(pluck·piano·bell)은 이미 보낸 링크 때문에 그대로 두고, 여기서 실제 악기로 옮긴다
-  var LEAD_INST = { pluck: 'guitar', piano: 'piano', bell: 'harp' };
+  // 멜로디는 하프나 오르골(사용자 지시, 2026-11-30: 기계음 같고 음이 넘어갈 때 딱딱하다 → 부드럽게 울리는 악기로)
+  //   따뜻한 색 → 하프 멜로디 + 통기타 반주 / 중간 → 오르골 멜로디 + 피아노 반주 / 차갑거나 어두운 색 → 오르골 멜로디 + 하프 반주
+  var LEAD_INST = { pluck: 'harp', piano: 'musicbox', bell: 'musicbox' };
+  var COMP_INST = { pluck: 'guitar', piano: 'piano', bell: 'harp' };
   function arrange(seed) {
-    var lead = LEAD_INST[seed.lead] || 'piano';
+    var lead = LEAD_INST[seed.lead] || 'musicbox';
     return {
       lead: lead,
-      comp: lead === 'piano' ? 'guitar' : 'piano',       // 멜로디가 건반이면 반주는 줄, 줄이면 건반
+      comp: COMP_INST[seed.lead] || 'piano',
       bass: 'bass',
-      spark: lead === 'harp' ? '' : 'harp',
+      spark: lead === 'harp' && seed.pad === 1 ? 'musicbox' : '',   // 색이 선명한 하프 곡에만 오르골 반짝임(실제로 울릴 때만 적음. 오르골 곡은 멜로디가 이미 반짝임)
       hat: seed.rhythm >= 3 ? 'shaker' : ''
     };
   }
+  var ARPEGGIO = { guitar: 1, harp: 1 };                 // 화음을 한 음씩 풀어서 치는 반주 악기(줄). 피아노는 화음을 한 번에
   var PLAIN = { lead: 'piano', comp: 'piano', bass: 'bass', spark: '', hat: '' };
 
   /* ---------- 2단계: 곡 설정값 → 음표 ---------- */
@@ -154,7 +158,7 @@
       chords.push(pcs);
       if (last) {                                           // 마지막 마디: 화음을 한 번에 길게
         low.forEach(function (m) { ev.push({ t: t0, dur: BEATS, midi: m, vel: cv, inst: 'comp' }); });
-      } else if (arr.comp === 'guitar') {                   // 통기타 반주: 화음을 한 음씩 풀어서(느리면 4분음표, 아니면 8분음표). 틀은 마디마다 바뀜
+      } else if (ARPEGGIO[arr.comp]) {                      // 통기타·하프 반주: 화음을 한 음씩 풀어서(느리면 4분음표, 아니면 8분음표). 틀은 마디마다 바뀜
         prevComp = pick(STRUM[speed], bar, seed.melody[bar * 2], prevComp);
         STRUM[speed][prevComp].forEach(function (k, q) {
           if (k >= 0) ev.push({ t: t0 + q / 2, dur: speed === 'fast' ? 1 : 2, midi: low[k], vel: q === 0 ? cv : cv2, inst: 'comp' });
@@ -193,6 +197,12 @@
         if (bar % 2 === 1 && hq === 7) continue;                             // 악구 끝은 한 칸 쉼
         ev.push({ t: t0 + hq / 2, dur: 0.25, midi: 0, vel: hq % 2 ? 0.08 : bar % 2 ? (hq % 4 === 2 ? 0.14 : 0.1) : 0.13, inst: 'hat' });
       }
+    }
+    if (arr.lead === 'musicbox') {                          // 오르골은 높은 음역(C4~C7)에서 운다: 멜로디 전체를 옥타브 단위로 올림(모양은 그대로)
+      var mel = ev.filter(function (e) { return e.inst === 'lead'; }), lo = 127, hi = 0, up = 0;
+      mel.forEach(function (e) { lo = Math.min(lo, e.midi); hi = Math.max(hi, e.midi); });
+      while (lo + up < 64 && hi + up + 12 <= 96) up += 12;
+      mel.forEach(function (e) { e.midi += up; });
     }
     return finish('D', seed, seed.bpm, seed.key, mode, seed.lead, ev, arr, chords);
   }
@@ -250,7 +260,8 @@
     out.push({ k: 'pace', text: pace, detail: seed.bpm + 'BPM · 리듬 ' + seed.rhythm + '단계' });
     if (!seed.gray) out.push({ k: 'key', text: '가장 넓은 색이 이 곡의 중심음 \'' + NOTE_KO[seed.key] + '\'를 정했어요', color: '#' + seed.colors[0], detail: NOTE_EN[seed.key] + (seed.mode === 'maj' ? ' 장조' : ' 단조') });
     out.push({ k: 'scan', text: '사진을 왼쪽에서 오른쪽으로 읽었어요. 밝은 곳이 위에 있을수록 높은 음이 나고, 색이 진하거나 빛이 크게 바뀌는 칸에서는 음이 촘촘해져요', detail: '세로줄 16칸 → 8마디, 마디마다 리듬이 달라짐' });
-    out.push({ k: 'lead', text: { pluck: '따뜻한 색이 많아 통기타가 멜로디를 맡았어요', piano: '따뜻함과 차가움이 반반이라 피아노가 멜로디를 맡았어요', bell: '차갑거나 어두운 색이 많아 맑은 하프가 멜로디를 맡았어요' }[seed.lead], detail: '멜로디 ' + INST_KO[LEAD_INST[seed.lead]] + ' · 반주 ' + INST_KO[arrange(seed).comp] });
+    var ar = arrange(seed);
+    out.push({ k: 'lead', text: { pluck: '따뜻한 색이 많아 하프가 부드럽게 멜로디를 맡았어요', piano: '따뜻함과 차가움이 반반이라 맑은 오르골이 멜로디를 맡았어요', bell: '차갑거나 어두운 색이 많아 오르골이 잔잔하게 멜로디를 맡고 하프가 받쳐 줘요' }[seed.lead], detail: '멜로디 ' + INST_KO[ar.lead] + ' · 반주 ' + INST_KO[ar.comp] });
     return out;
   }
 
