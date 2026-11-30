@@ -3,6 +3,8 @@
 //   30초 이하 영상(MP4, 휴대폰 화면 녹화 + 앱의 소리 엔진으로 구운 같은 곡을 재생 시각에 맞춰 합침)
 // 준비: KM-Crew 폴더에서 `python -m http.server 8790 --bind 127.0.0.1`, CHROME 환경 변수, ffmpeg
 // 실행: photo-song 폴더에서 `node tools/submit-assets.js [출력 폴더]` (기본 docs/submit, 영상은 30초 넘으면 자름)
+//   PHOTO=사진 경로 를 주면 예시 '노을' 대신 그 사진을 '사진 고르기'로 넣어 연주·만든 과정·선물·영상을 만든다.
+//   이때 앱 정보용 화면(screenshots/)은 건드리지 않는다(공개 저장소에 개인 사진이 들어가지 않게, 결과는 출력 폴더에만)
 'use strict';
 const path = require('path'), fs = require('fs'), os = require('os'), { execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
@@ -10,6 +12,13 @@ const QA = process.env.QA_DIR || path.resolve(ROOT, '..', 'workspace', 'qa');
 const URL0 = process.env.APP_URL || 'http://127.0.0.1:8790/photo-song/';
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'docs', 'submit'));
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
+const PHOTO = process.env.PHOTO ? path.resolve(process.env.PHOTO) : null;
+// 노래 만들기: 사진이 있으면 '사진 고르기'를 눌러 파일 선택 창에 넣고(실제 사용자와 같은 흐름 — 누른 순간 소리 장치가 켜짐), 없으면 예시 '노을'
+const makeSong = async pg => {
+  if (!PHOTO) return pg.click('.sample[data-k="노을"]');
+  const [fc] = await Promise.all([pg.waitForFileChooser(), pg.click('#pick')]);
+  await fc.accept([PHOTO]);
+};
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const PHONE = { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 
@@ -48,17 +57,17 @@ const slideHtml = (s, img) => `<!doctype html><html lang="ko"><head><meta charse
     const snap = async name => { shots[name] = await page.screenshot(); };
     const open = async (hash) => { await page.goto(URL0 + '?shot=' + Date.now() + hash, { waitUntil: 'load' }); await page.evaluate(() => document.fonts.ready); };
     await open('#/'); await page.waitForSelector('.sample canvas'); await snap('home');
-    fs.writeFileSync(path.join(ROOT, 'screenshots', 'home.png'), shots.home);
-    await page.click('.sample[data-k="노을"]'); await page.waitForSelector('.songtitle'); await wait(7000); await snap('play');
-    fs.writeFileSync(path.join(ROOT, 'screenshots', 'song.png'), shots.play);
+    if (!PHOTO) fs.writeFileSync(path.join(ROOT, 'screenshots', 'home.png'), shots.home);
+    await makeSong(page); await page.waitForSelector('.songtitle'); await wait(7000); await snap('play');
+    if (!PHOTO) fs.writeFileSync(path.join(ROOT, 'screenshots', 'song.png'), shots.play);
+    const giftCode = await page.evaluate(() => LabSeedLink.encode(App.cur.seed));
     await page.evaluate(() => { const w = document.querySelector('.why'); scrollTo(0, w.getBoundingClientRect().top + scrollY - 70); }); await wait(400); await snap('steps');
     await page.click('#copy').catch(() => {});
     await open('#/'); await page.waitForSelector('.sample canvas');
     await page.click('.sample[data-k="야경"]'); await page.waitForSelector('.songtitle'); await wait(6000); await snap('calm');
     const seed = await page.evaluate(() => { App.audio.playing && App.audio.playing.stop(); return null; });
     await open('#/'); await page.waitForSelector('.sample canvas');
-    const code = await page.evaluate(() => { App.loadSample('노을'); return LabSeedLink.encode(App.cur.seed); });
-    await open('#/song?s=' + code); await page.waitForSelector('.songtitle'); await snap('gift');
+    await open('#/song?s=' + giftCode); await page.waitForSelector('.songtitle'); await snap('gift');
     await page.close();
 
     /* 2. 대표 이미지 5장 */
@@ -83,7 +92,7 @@ const slideHtml = (s, img) => `<!doctype html><html lang="ko"><head><meta charse
     await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: PHONE.width * 2, maxHeight: PHONE.height * 2, everyNthFrame: 1 });
     const t0 = Date.now();
     await wait(2200);
-    await rec.click('.sample[data-k="노을"]'); await rec.waitForSelector('.songtitle');
+    await makeSong(rec); await rec.waitForSelector('.songtitle');
     let start = null;
     for (let i = 0; i < 40 && start == null; i++) { start = await rec.evaluate(() => App.audio.playing ? Date.now() + (App.audio.playing.t0 - App.audio.ctx.currentTime) * 1000 : null); if (start == null) await wait(50); }
     const secs = await rec.evaluate(() => LabCompose.compose(App.cur.seed, 'D', LabPrompt.prompt(App.cur.seed).spec).seconds);
