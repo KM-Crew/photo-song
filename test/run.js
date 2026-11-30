@@ -149,6 +149,8 @@ const off = probe.map(p => centsOff(p.x, R.freq(p.m)));
 ok('악기 음: 음정이 ±6센트 안(통기타·피아노·하프·오르골·콘트라베이스 23음)', off.every(c => Math.abs(c) <= 6), '어긋남 ' + Math.min(...off) + '~' + Math.max(...off) + '센트');
 ok('악기 음: 값이 모두 유한하고 최대 0.9, 처음·끝은 0 근처', probe.every(p => { let pk = 0; for (const v of p.x) { if (!Number.isFinite(v)) return false; pk = Math.max(pk, Math.abs(v)); } return pk > 0.85 && pk <= 0.9001 && Math.abs(p.x[0]) < 0.01 && Math.abs(p.x[p.x.length - 1]) < 0.01; }));
 ok('악기 음: 튕기거나 친 뒤 저절로 잦아듦(끝 20% 세기 < 처음 10%의 1/10)', probe.every(p => rmsOf(p.x, Math.floor(p.x.length * 0.8), p.x.length) < rmsOf(p.x, 0, Math.floor(p.x.length / 10)) / 10));
+const ringRatio = (inst, m) => { const x = R.synthNote(inst, m, 1, SR); return rmsOf(x, Math.floor(0.5 * SR), Math.floor(0.6 * SR)) / rmsOf(x, 0, Math.floor(0.1 * SR)); };
+ok('악기 음: 하프·오르골은 0.5초 뒤에도 처음 0.1초 세기의 1/5 이상 남음(음과 음이 이어지게, 사용자 지시 2026-11-30)', ['harp', 'musicbox'].every(inst => [60, 72, 84].every(m => ringRatio(inst, m) >= 0.2)), ['harp', 'musicbox'].map(inst => inst + ' ' + [60, 72, 84].map(m => ringRatio(inst, m).toFixed(2)).join('/')).join(', '));
 ok('악기 음: 같은 음 2번 = 같은 소리, 세게 치면 다른 소리', probe.every(p => { const y = R.synthNote(p.inst, p.m, 1, SR); return y.length === p.x.length && y.every((v, i) => v === p.x[i]); }) && R.synthNote('guitar', 60, 2, SR).some((v, i) => v !== probe.find(p => p.inst === 'guitar' && p.m === 60).x[i]));
 const need = s => new Set(s.events.filter(e => R.instOf(s, e) !== 'shaker').map(e => R.instOf(s, e) + ':' + e.midi + ':' + R.velBucket(e.vel)));
 const maxNeed = Math.max(...songs.D.map(s => need(s).size));

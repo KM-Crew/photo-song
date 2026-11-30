@@ -29,16 +29,16 @@
   // damp: 줄의 먹먹함(0~0.5, 클수록 높은 배음이 빨리 사라짐), pos: 튕기는 자리(줄 길이 대비), cut: 튕김의 밝기(Hz, 여리게·보통·세게)
   // fin: 소리가 차오르는 시간(초). 손가락으로 뜯는 하프는 조금 길게 잡아 '틱' 하는 날카로운 시작을 없앤다
   var STRING = {
-    guitar: { t60: 2.6, ref: 52, half: 30, tMin: 0.9, tMax: 3.0, damp: 0.5, slope: 0.008, pos: 0.18, cut: [1700, 2800, 4400], max: 2.2, seed: 101, fin: 0.002 },
-    harp:   { t60: 3.4, ref: 60, half: 28, tMin: 1.2, tMax: 4.0, damp: 0.44, slope: 0.008, pos: 0.42, cut: [700, 1100, 1600], max: 2.6, seed: 202, fin: 0.004 },
+    guitar: { t60: 2.6, ref: 52, half: 30, tMin: 0.9, tMax: 3.0, damp: 0.5, slope: 0.008, pos: 0.18, cut: [1700, 2800, 4400], max: 2.2, seed: 101, fin: 0.004 },
+    harp:   { t60: 4.6, ref: 60, half: 28, tMin: 1.6, tMax: 5.5, damp: 0.44, slope: 0.008, pos: 0.42, cut: [650, 1000, 1450], max: 3.2, seed: 202, fin: 0.008 },
     bass:   { t60: 1.5, ref: 40, half: 40, tMin: 1.0, tMax: 1.8, damp: 0.5, slope: 0, pos: 0.27, cut: [380, 520, 700], max: 1.5, seed: 303, fin: 0.003 }
   };
   var pianoT60 = function (midi) { return clamp(7 * Math.pow(2, -(midi - 40) / 16), 1.0, 8); };
-  var boxT60 = function (midi) { return clamp(3.4 * Math.pow(2, -(midi - 72) / 18), 1.3, 4.5); };
+  var boxT60 = function (midi) { return clamp(4.8 * Math.pow(2, -(midi - 72) / 18), 1.8, 6); };
 
   function noteSeconds(inst, midi) {
     if (inst === 'piano') return Math.min(2.4, pianoT60(midi) * 0.9);
-    if (inst === 'musicbox') return Math.min(2.8, boxT60(midi) * 0.85);
+    if (inst === 'musicbox') return Math.min(3.4, boxT60(midi) * 0.8);
     var P = STRING[inst] || STRING.guitar;
     return Math.min(P.max, clamp(P.t60 * Math.pow(2, -(midi - P.ref) / P.half), P.tMin, P.tMax) * 0.85);
   }
@@ -100,7 +100,7 @@
 
   // 오르골: 쇠 빗살(한쪽이 고정된 막대)이 핀에 튕겨 운다. 막대의 진동 배음 6.27·17.55배는 반짝이고 금방 사라지며,
   // 기음과 아주 살짝 어긋난 짝 울림(빗살·나무 상자)이 천천히 일렁인다. 핀이 빗살을 놓는 '톡' 소리는 아주 작게
-  var BOX = [[1, 1, 1], [1.0006, 0.14, 0.8], [2, 0.09, 0.4], [3, 0.03, 0.25], [6.27, 0.2, 0.1, 1], [17.55, 0.06, 0.03, 1]];   // [배수, 세기, 감쇠 비율, 세기 따라 밝기]
+  var BOX = [[1, 1, 1], [1.0006, 0.14, 0.8], [2, 0.09, 0.4], [3, 0.03, 0.25], [6.27, 0.14, 0.1, 1], [17.55, 0.04, 0.03, 1]];   // [배수, 세기, 감쇠 비율, 세기 따라 밝기]
   function musicboxNote(out, sr, midi, velB) {
     var f0 = freq(midi), T = boxT60(midi), top = Math.min(0.45 * sr, 12000), bright = [0.65, 1, 1.35][velB], i;
     BOX.forEach(function (p) {
@@ -110,8 +110,8 @@
     var tn = Math.min(out.length, Math.floor(sr * 0.004)), tick = new Float64Array(tn), r = lcg(505000 + midi);
     for (i = 0; i < tn; i++) tick[i] = (r() * 2 - 1) * Math.exp(-i / (0.0008 * sr));
     soften(tick, 2000, sr, false);
-    for (i = 0; i < tn; i++) out[i] += tick[i] * 0.08 * bright;
-    return finishNote(out, sr, 0.003);
+    for (i = 0; i < tn; i++) out[i] += tick[i] * 0.05 * bright;
+    return finishNote(out, sr, 0.007);
   }
 
   // 피아노: 배음마다 감쇠 공명기 하나. 낮은 배음은 살짝 어긋난 두 줄
@@ -199,11 +199,13 @@
     piano:    { level: 0.6, acc: 0.55, ring: 0.4, rel: 0.35, roll: 0.012 },
     harp:     { level: 0.72, acc: 0.55, ring: -1, rel: 0.25, roll: 0.03 },
     musicbox: { level: 0.42, acc: 0.6, ring: -1, rel: 0.25, roll: 0.02 },
-    bass:     { level: 0.62, acc: 1, ring: 0.1, rel: 0.2, roll: 0 }
+    bass:     { level: 0.62, acc: 1, ring: 0.35, rel: 0.45, roll: 0 }
   };
   // 음표 길이 뒤에 남기는 여운(초)과 사라지는 시간: [고요, 보통, 풍성]. 다음 음과는 겹쳐 이어지되(딱딱하지 않게)
   // 반주가 끝까지 울려 가운데 구간에 소리가 겹겹이 쌓이지 않게 한다(사용자 지시 2026-11-30: 가운데가 과하게 풍성함)
-  var TAIL = { lead: [1.1, 0.8, 0.6], comp: [0.8, 0.55, 0.4] }, FADE = { lead: 0.6, comp: 0.5 };
+  var TAIL = { lead: [1.6, 1.3, 1.1], comp: [1.2, 0.95, 0.75] }, FADE = { lead: 0.9, comp: 0.75 };
+  // 최종 음량(압축 뒤), [고요, 보통, 풍성]. 사용자 지시 2026-11-30: 전체 음량을 그때(a0b8a01)의 80%로 → 예시 곡마다 평균 세기(RMS)가 그 판보다 약 −1.9dB 가 되게 맞춘 값
+  var VOLUME = [0.57, 0.65, 0.73];   // 압축이 큰 소리를 더 누르므로 풍성한 곡을 조금 더 높게 잡아 곡마다 같은 비율로 줄게 함
   function biquad(ctx, type, f, gain, q) { var b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; if (gain != null) b.gain.value = gain; if (q != null) b.Q.value = q; return b; }
   // 악기별 통로: 울림통 느낌을 내는 간단한 음색 보정
   function makeBus(ctx, name, dest) {
@@ -223,13 +225,15 @@
   function schedule(ctx, song, t0, opts) {
     opts = opts || {};
     var spb = 60 / song.bpm, live = [], buses = {};
-    var master = ctx.createGain(), comp = ctx.createDynamicsCompressor();
-    // 압축은 살짝만(음마다 전체 음량이 출렁이면 음이 넘어갈 때 딱딱하게 들림)
+    var master = ctx.createGain(), comp = ctx.createDynamicsCompressor(), vol = ctx.createGain();
+    // 음을 잇는 압축: 음이 튀어 오르는 순간은 살짝 누르고(빠른 attack) 잦아드는 동안 천천히 풀어(release) 음과 음 사이 골을 얕게 한다
+    // (사용자 지시 2026-11-30: 음 사이가 딱딱 떨어짐 → 부드럽게 연결). 최종 음량은 압축 뒤 vol 한 곳에서 정한다
     var E = song.energy == null ? 2 : song.energy;   // 곡의 기운(0 고요 · 1 보통 · 2 풍성). 옛 곡은 풍성으로 봄
-    master.gain.value = 0.8; comp.threshold.value = -18; comp.knee.value = 10; comp.ratio.value = 2.5; comp.attack.value = 0.012; comp.release.value = 0.3;
-    master.connect(comp); comp.connect(ctx.destination);
+    master.gain.value = 0.8; comp.threshold.value = -24; comp.knee.value = 8; comp.ratio.value = 2.5; comp.attack.value = 0.004; comp.release.value = 0.35;
+    vol.gain.value = VOLUME[E];
+    master.connect(comp); comp.connect(vol); vol.connect(ctx.destination);
     if (opts.reverb !== false) {                     // 방 울림: 직접 만든 감쇠 잡음(녹음된 임펄스 파일 없음)
-      var conv = ctx.createConvolver(), wet = ctx.createGain(); conv.buffer = roomBuffer(ctx, 2.2); wet.gain.value = 0.22;
+      var conv = ctx.createConvolver(), wet = ctx.createGain(); conv.buffer = roomBuffer(ctx, 2.6); wet.gain.value = 0.32;
       master.connect(conv); conv.connect(wet); wet.connect(comp);
     }
     var bus = function (name) { return buses[name] || (buses[name] = makeBus(ctx, name, master)); };
@@ -251,12 +255,12 @@
       var level = e.vel * M.level * (accomp ? M.acc : 1) * (0.94 + 0.12 * wobble(idx, 2));   // 세기도 ±6% 안에서 음마다 조금씩
       g.gain.setValueAtTime(level, t);
       if (hold < buf.duration) { g.gain.setValueAtTime(level, t + hold); g.gain.setTargetAtTime(0, t + hold, rel / 3); }
-      // 같은 악기·같은 줄(빗살)을 다시 튕기면 앞 음은 손끝에 닿아 멎는다: 두 소리가 겹쳐 덜컹이지 않게 30ms 안에 부드럽게 줄임
+      // 같은 악기·같은 줄(빗살)을 다시 튕기면 앞 음은 손끝에 닿아 멎는다: 두 소리가 겹쳐 덜컹이지 않게 60ms 남짓에 걸쳐 부드럽게 줄임
       var same = name + ':' + e.midi, prev = ringing[same];
       if (prev && prev.until > t && t - prev.t > 0.02) {
         var from = Math.max(prev.t + 0.01, t - 0.005);
         prev.g.gain.cancelScheduledValues(from);           // 앞 음에 예약돼 있던 '사라지기'를 지우고 여기서 멈춤
-        prev.g.gain.setValueAtTime(prev.level, from); prev.g.gain.setTargetAtTime(0, t, 0.03);
+        prev.g.gain.setValueAtTime(prev.level, from); prev.g.gain.setTargetAtTime(0, t, 0.06);
       }
       ringing[same] = { g: g, level: level, t: t, until: t + hold };
       s.buffer = buf; s.connect(g); g.connect(bus(name)); s.start(t); s.stop(t + Math.min(buf.duration, hold + rel * 2) + 0.02); live.push(s);
