@@ -57,6 +57,19 @@ ok('D: 악기 구성 — 전자음 없음(하프·오르골·통기타·피아�
 ok('D: 멜로디는 하프 또는 오르골(따뜻한 색 = 하프+통기타, 중간 = 오르골+피아노, 차갑거나 어두움 = 오르골+하프), 오르골 멜로디는 60 이상(높은 음역)', songs.D.every((s, i) => { const k = seeds[i].lead, want = { pluck: 'harp/guitar', piano: 'musicbox/piano', bell: 'musicbox/harp' }[k]; return s.inst.lead + '/' + s.inst.comp === want && (s.inst.lead !== 'musicbox' || Math.min(...s.events.filter(e => e.inst === 'lead').map(e => e.midi)) >= 60); }));
 ok('D: 주문서의 악기 구성을 넘기면 그대로 연주, 안 넘겨도 같은 곡', seeds.every((s, i) => J(C.compose(s, 'D', P.prompt(s).spec)) === J(songs.D[i]) && C.compose(s, 'D', { lead: 'harp', comp: 'guitar' }).inst.lead === 'harp'));
 ok('D: 도입 2마디에는 베이스 없음, 절정 칸은 3~6마디 안(4~11번째 칸)', songs.D.every(s => s.events.every(e => e.inst !== 'bass' || e.t >= 8)) && seeds.every(s => s.peak >= 4 && s.peak <= 11));
+/* 3-2. 사진 분위기의 기운(고요·보통·풍성)과 셈여림(강·중·약) — 사용자 지시 2026-11-30 */
+const avgOf = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+const leadOf = s => s.events.filter(e => e.inst === 'lead');
+ok('기운: 예시 14장에 고요·보통·풍성이 모두 있고, 곡 설정값의 energy 와 같음', [0, 1, 2].every(E => songs.D.some(s => s.energy === E)) && songs.D.every((s, i) => s.energy === C.energy(seeds[i])), [0, 1, 2].map(E => ['고요', '보통', '풍성'][E] + ' ' + S.KINDS.filter((k, i) => songs.D[i].energy === E).join('·')).join(' / '));
+ok('기운: 고요한 곡은 셰이커·반짝임 없음, 84BPM 이하, 반 마디에 멜로디 3음 이하, 베이스는 긴 음(마디당 2음 이하)', songs.D.filter(s => s.energy === 0).every(s => !s.inst.hat && !s.inst.spark && s.bpm <= 84 && !s.events.some(e => e.inst === 'spark' || e.inst === 'hat')
+  && [...Array(16).keys()].every(h => leadOf(s).filter(e => Math.floor(e.t / 2) === h).length <= 3) && [...Array(8).keys()].every(b => s.events.filter(e => e.inst === 'bass' && Math.floor(e.t / 4) === b).length <= 2)));
+ok('기운: 어두운 단조 사진(야경·네온)은 고요, 밝고 선명한 장조 사진(노을·숲)은 풍성', songs.D[S.KINDS.indexOf('야경')].energy === 0 && songs.D[S.KINDS.indexOf('네온')].energy === 0 && songs.D[S.KINDS.indexOf('노을')].energy === 2 && songs.D[S.KINDS.indexOf('숲')].energy === 2);
+const byPos = [0, 1, 2, 3].map(b => avgOf(songs.D.flatMap(s => leadOf(s).filter(e => e.t < 28 && e.t % 4 === b).map(e => e.vel)))), offB = avgOf(songs.D.flatMap(s => leadOf(s).filter(e => e.t % 1 !== 0).map(e => e.vel)));
+ok('셈여림: 멜로디 평균 세기 1박 > 3박 > 2·4박 > 뒷박(14곡 합산)', byPos[0] > byPos[2] && byPos[2] > Math.max(byPos[1], byPos[3]) && Math.min(byPos[1], byPos[3]) > offB, '1~4박 ' + byPos.map(v => v.toFixed(2)).join('/') + ', 뒷박 ' + offB.toFixed(2));
+ok('셈여림: 곡마다 멜로디 세기 폭 ≥ 1.6배, 마지막 음은 가운데 평균보다 여림', songs.D.every(s => { const v = leadOf(s).map(e => e.vel), mid = avgOf(leadOf(s).filter(e => e.t >= 8 && e.t < 24).map(e => e.vel)); return Math.max(...v) / Math.min(...v) >= 1.6 && v[v.length - 1] < mid; }), '폭 ' + Math.min(...songs.D.map(s => { const v = leadOf(s).map(e => e.vel); return Math.max(...v) / Math.min(...v); })).toFixed(2) + '배 이상');
+const swellOf = s => avgOf(leadOf(s).filter(e => e.t >= 8 && e.t < 24).map(e => e.vel)) / avgOf(leadOf(s).filter(e => e.t < 8).map(e => e.vel));
+ok('셈여림: 고요한 곡은 가운데가 도입의 1.15배 이하, 풍성한 곡은 1.1배 이상으로 부풂', songs.D.every(s => s.energy === 0 ? swellOf(s) <= 1.15 : s.energy === 2 ? swellOf(s) >= 1.1 : true), songs.D.map(s => ['고', '보', '풍'][s.energy] + swellOf(s).toFixed(2)).join(' '));
+ok('셈여림: 반주는 멜로디보다 여림(곡마다 평균)', songs.D.every(s => avgOf(s.events.filter(e => e.inst === 'comp').map(e => e.vel)) < avgOf(leadOf(s).map(e => e.vel)) * 0.7));
 for (const m of C.METHODS) ok(`${m}: 길이 15~30초`, songs[m].every(s => s.seconds >= 15 && s.seconds < 30), [...new Set(songs[m].map(s => s.seconds))].sort((a, b) => a - b).join(', ') + '초');
 ok('세기는 구간 값(소수 2자리)만', C.METHODS.every(m => songs[m].every(s => s.events.every(e => Math.abs(e.vel * 100 - Math.round(e.vel * 100)) < 1e-9 && e.vel > 0 && e.vel <= 1))));
 
