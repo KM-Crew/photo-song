@@ -59,6 +59,39 @@ function ensureCtx() {
   return audio.ctx;
 }
 
+/* ---------- 앱으로 설치(PWA): 안드로이드·PC 크롬은 설치 창, 아이폰은 '홈 화면에 추가' 안내, 앱 안 브라우저는 다른 브라우저로 ---------- */
+const UA = navigator.userAgent;
+const INAPP = /KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp/i.test(UA);
+const TOUCH = IOS || /Android/i.test(UA) || matchMedia('(pointer: coarse)').matches;
+const install = { prompt: null, done: false };
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function installMode() {
+  if (install.done || standalone()) return '';
+  if (install.prompt) return 'prompt';
+  if (INAPP) return 'inapp';
+  if (IOS) return 'ios';
+  return TOUCH ? 'menu' : '';
+}
+const INSTALL_HELP = {
+  ios: 'Safari 아래쪽 공유 버튼(□↑)을 누르고 \'홈 화면에 추가\'를 고르면 앱처럼 열려요.',
+  inapp: '이 앱 안의 브라우저에서는 설치가 안 돼요. 오른쪽 위·아래 메뉴(⋯)에서 \'다른 브라우저로 열기\'를 누른 뒤 설치해 주세요.',
+  menu: '브라우저 메뉴(⋮)에서 \'앱 설치\' 또는 \'홈 화면에 추가\'를 눌러 주세요.'
+};
+function refreshInstall() { const box = $('#install'); if (box) box.classList.toggle('hidden', !installMode()); }
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); install.prompt = e; refreshInstall(); });
+addEventListener('appinstalled', () => { install.prompt = null; install.done = true; refreshInstall(); toast('설치했어요. 홈 화면에서 색의 노래를 열어 보세요'); });
+async function doInstall(help) {
+  const mode = installMode();
+  if (mode === 'prompt') {
+    const p = install.prompt; install.prompt = null;
+    try { p.prompt(); const r = await p.userChoice; if (r && r.outcome !== 'accepted') install.prompt = null; } catch (e) { /* 이미 쓴 설치 창 */ }
+    refreshInstall();
+  } else if (INSTALL_HELP[mode]) { help.textContent = INSTALL_HELP[mode]; help.hidden = false; }
+}
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(127\.0\.0\.1|localhost)$/.test(location.hostname))) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { /* 설치만 안 될 뿐 앱은 동작 */ }));
+}
+
 /* ---------- 곡 이름·요약 (같은 설정값 = 같은 이름, 난수 없음) ---------- */
 const titleOf = P.title;
 function summaryOf(song) {
@@ -96,6 +129,10 @@ Router.on('/', root => {
           <p class="small muted">사진이 없으면 예시로 들어 보세요</p>
           <div class="samples">${SAMPLES.map(k => `<button class="sample" type="button" data-k="${k}"><span class="thumb"></span><b>${k}</b></button>`).join('')}</div>
         </div>
+        <div class="install hidden" id="install">
+          <button class="btn block" type="button" id="install-btn">📲 앱으로 설치하기</button>
+          <p class="small muted" id="install-help" role="status" hidden></p>
+        </div>
         <p class="small muted">🔒 사진은 이 기기 안에서만 읽어요. 어디에도 올리지 않아요.</p>
       </div>
       <div class="card how">
@@ -115,6 +152,8 @@ Router.on('/', root => {
     b.onclick = () => { ensureCtx(); loadSample(b.dataset.k); };
   });
   $('#pick', view).addEventListener('click', ensureCtx);
+  $('#install-btn', view).onclick = () => doInstall($('#install-help', view));
+  refreshInstall();
   $('#file', view).onchange = e => { loadFile(e.target.files[0], say); e.target.value = ''; };
   const drag = e => { e.preventDefault(); view.classList.toggle('over', e.type === 'dragover'); };
   const drop = e => { e.preventDefault(); view.classList.remove('over'); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) { ensureCtx(); loadFile(f, say); } };
@@ -230,5 +269,5 @@ Router.on('/song', (root, params) => {
   return () => { stop(); clearTimeout(warmId); removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onVis); };
 });
 
-window.App = { cur, audio, titleOf, loadSample };   // 테스트용
+window.App = { cur, audio, titleOf, loadSample, install, installMode };   // 테스트용
 Router.start($('#app'));
