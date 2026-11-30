@@ -28,26 +28,37 @@ function iconSvg({ round = 112, scale = 1 } = {}) {
 </svg>`;
 }
 
+const GRAIN = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .27 0 0 0 0 .18 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")";
+// 미리보기 그림도 앱과 같은 사진첩 모양: 왼쪽 종이 페이지(표지 글), 오른쪽 검은 페이지(테이프 붙인 인화 사진 + 필름 띠)
 const ogHtml = () => `<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Gowun+Batang:wght@400;700&family=Nanum+Pen+Script&display=swap">
 <style>
   *{box-sizing:border-box;margin:0}
-  body{width:1200px;height:630px;overflow:hidden;font-family:Pretendard,sans-serif;background:linear-gradient(135deg,#f8f6fc,#ece6ff);color:#16161a;position:relative}
-  .l{position:absolute;left:80px;top:150px;width:560px}
-  .brand{display:flex;align-items:center;gap:14px;font-size:30px;font-weight:800;color:#6d4bd8}
-  .brand img{width:52px;height:52px}
-  h1{font-size:66px;font-weight:800;letter-spacing:-2px;line-height:1.18;margin-top:26px}
-  p{margin-top:26px;font-size:27px;line-height:1.55;color:#5a5866;font-weight:500}
-  .r{position:absolute;left:680px;top:96px;width:440px}
-  .photo{position:relative;width:440px;height:330px;border-radius:26px;overflow:hidden;box-shadow:0 18px 40px rgba(80,50,160,.22)}
+  body{width:1200px;height:630px;overflow:hidden;font-family:Pretendard,sans-serif;background:#f1ece2 ${GRAIN};color:#161514;position:relative}
+  .l{position:absolute;left:72px;top:64px;width:540px}
+  .kick{display:flex;justify-content:space-between;font-family:'Cormorant Garamond',serif;font-size:17px;letter-spacing:.32em;border-bottom:1.5px solid #161514;padding-bottom:12px}
+  .kick i{letter-spacing:.1em}
+  .brand{margin-top:34px;font-family:'Cormorant Garamond',serif;font-weight:600;font-size:40px;letter-spacing:.3em}
+  .brand small{display:block;font-family:'Gowun Batang',serif;font-size:19px;letter-spacing:0;color:#6f685c;font-weight:400;margin-top:4px}
+  em{display:block;margin-top:26px;font-family:'Cormorant Garamond',serif;font-size:34px;font-style:italic}
+  h1{font-family:'Gowun Batang',serif;font-size:58px;font-weight:700;letter-spacing:-1px;line-height:1.2;margin-top:14px}
+  .r{position:absolute;left:672px;top:0;width:528px;height:630px;background:#121212;box-shadow:inset 34px 0 40px -20px rgba(0,0,0,.6)}
+  .print{position:absolute;left:58px;top:64px;width:412px;background:#fbf8f2;padding:14px 14px 8px;transform:rotate(-2deg);box-shadow:0 18px 40px rgba(0,0,0,.5)}
+  .print:before,.print:after{content:"";position:absolute;top:-14px;width:110px;height:30px;background:rgba(223,212,186,.8)}
+  .print:before{left:-24px;transform:rotate(-32deg)}.print:after{right:-24px;transform:rotate(30deg)}
+  .photo{position:relative;width:384px;height:288px;overflow:hidden}
   .photo canvas{width:100%;height:100%;display:block}
   .scan{position:absolute;top:0;bottom:0;left:38%;width:6.25%;background:rgba(255,255,255,.28);border-left:3px solid #fff;border-right:3px solid #fff}
-  .strip{display:flex;gap:6px;margin-top:18px;height:92px;align-items:flex-end}
-  .strip div{flex:1;border-radius:7px;position:relative}
+  .cap{font-family:'Nanum Pen Script',cursive;font-size:38px;text-align:center;color:#2b2620;padding-top:4px}
+  .strip{position:absolute;left:40px;right:40px;bottom:34px;display:flex;gap:5px;height:84px;align-items:flex-end;padding:0 0 0}
+  .strip div{flex:1;border-radius:2px;position:relative}
 </style></head><body>
-  <div class="l"><div class="brand"><img src="data:image/svg+xml;base64,${Buffer.from(iconSvg()).toString('base64')}" alt="">카르픽토리아</div>
-  <h1>내 사진은<br>어떤 노래일까?</h1><p>사진을 넣으면 색과 분위기를 읽어<br>하프·오르골·첼로로 들려줘요</p></div>
-  <div class="r"><div class="photo"><canvas id="pic" width="440" height="330"></canvas><div class="scan"></div></div><div class="strip" id="strip"></div></div>
+  <div class="l"><div class="kick">PHOTO ALBUM <i>No.01</i></div>
+  <div class="brand">CARPICTORIA<small>카르픽토리아</small></div>
+  <em>Where pictures become songs.</em>
+  <h1>내 사진은<br>어떤 노래일까?</h1></div>
+  <div class="r"><div class="print"><div class="photo"><canvas id="pic" width="440" height="330"></canvas><div class="scan"></div></div><p class="cap">환한 산책</p></div><div class="strip" id="strip"></div></div>
 </body></html>`;
 
 (async () => {

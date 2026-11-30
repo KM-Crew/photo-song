@@ -12,7 +12,6 @@ const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'docs', 'submit'));
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const PHONE = { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
-const ICON = fs.readFileSync(path.join(ROOT, 'tools', 'icon.svg'));
 
 const SLIDES = [
   { file: '1_첫화면.png', shot: 'home', head: '내 사진은<br>어떤 노래일까?', sub: '사진 한 장을 넣으면 20초 노래가 돼요<br>사진은 기기 밖으로 나가지 않아요', brand: true },
@@ -24,17 +23,18 @@ const SLIDES = [
 
 const slideHtml = (s, img) => `<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Gowun+Batang:wght@400;700&family=Nanum+Pen+Script&display=swap">
 <style>
-  *{box-sizing:border-box;margin:0} body{width:1080px;height:1620px;overflow:hidden;font-family:Pretendard,sans-serif;background:linear-gradient(160deg,#f8f6fc 0%,#ece6ff 55%,#ddd2ff 100%);position:relative;color:#17151f}
+  *{box-sizing:border-box;margin:0} body{width:1080px;height:1620px;overflow:hidden;font-family:Pretendard,sans-serif;background:#f1ece2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .27 0 0 0 0 .18 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");position:relative;color:#161514}
   .top{position:absolute;left:0;right:0;top:${s.brand ? 70 : 96}px;text-align:center}
-  .brand{display:inline-flex;align-items:center;gap:14px;font-size:38px;font-weight:800;color:#6d4bd8;margin-bottom:26px}
-  .brand img{width:64px;height:64px}
-  h1{font-size:70px;line-height:1.2;font-weight:800;letter-spacing:-2px}
-  p{margin-top:24px;font-size:34px;line-height:1.5;color:#5a5866;font-weight:600}
-  .phone{position:absolute;left:50%;transform:translateX(-50%);top:${s.brand ? 540 : 400}px;width:640px;border-radius:64px 64px 0 0;padding:18px 18px 0;background:#17151f;box-shadow:0 30px 80px rgba(70,40,160,.28)}
+  .brand{font-family:'Cormorant Garamond',serif;font-weight:600;font-size:44px;letter-spacing:.3em;margin-bottom:6px}
+  .brand small{display:block;font-family:'Gowun Batang',serif;font-size:22px;letter-spacing:0;color:#6f685c;font-weight:400;margin:2px 0 26px}
+  h1{font-family:'Gowun Batang',serif;font-size:70px;line-height:1.22;font-weight:700;letter-spacing:-1px}
+  p{margin-top:22px;font-family:'Nanum Pen Script',cursive;font-size:50px;line-height:1.3;color:#5d564b}
+  .phone{position:absolute;left:50%;transform:translateX(-50%);top:${s.brand ? 540 : 400}px;width:640px;border-radius:64px 64px 0 0;padding:18px 18px 0;background:#17151f;box-shadow:0 30px 80px rgba(40,30,10,.25)}
   .phone img{display:block;width:604px;border-radius:48px 48px 0 0}
 </style></head><body>
-  <div class="top">${s.brand ? `<div class="brand"><img src="data:image/svg+xml;base64,${ICON.toString('base64')}" alt="">카르픽토리아</div>` : ''}<h1>${s.head}</h1><p>${s.sub}</p></div>
+  <div class="top">${s.brand ? `<div class="brand">CARPICTORIA<small>카르픽토리아</small></div>` : ''}<h1>${s.head}</h1><p>${s.sub}</p></div>
   <div class="phone"><img src="data:image/png;base64,${img.toString('base64')}" alt=""></div>
 </body></html>`;
 

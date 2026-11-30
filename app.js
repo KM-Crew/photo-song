@@ -105,7 +105,7 @@ const lightHex = hex => { const n = parseInt(hex.slice(1), 16); return (0.299 * 
 function scoreCanvas(seed, cols) {
   const c = document.createElement('canvas'); c.width = 640; c.height = 400;
   const x = c.getContext('2d');
-  x.fillStyle = '#1b1726'; x.fillRect(0, 0, 640, 400);
+  x.fillStyle = '#111'; x.fillRect(0, 0, 640, 400);
   cols.forEach((col, k) => {
     const hgt = 70 + seed.melody[k] * 38;
     x.fillStyle = col; x.beginPath();
@@ -119,24 +119,26 @@ function scoreCanvas(seed, cols) {
 Router.on('/', root => {
   const view = h(`
     <section class="home split s73 center">
-      <div class="stack">
+      <div class="stack cover">
+        <p class="kicker">PHOTO ALBUM <span>No.01</span></p>
+        <p class="tagline"><em>Where pictures become songs.</em> 사진이 노래가 되는 곳.</p>
         <h1>내 사진은<br>어떤 노래일까?</h1>
-        <p class="muted">사진을 넣으면 색과 분위기를 읽어 하프·오르골·첼로로 연주한 20초 남짓한 노래를 들려줘요. 같은 사진은 언제나 같은 노래예요.</p>
-        <label class="btn primary big block pick" id="pick">📷 사진 고르기<input type="file" accept="image/*" id="file"></label>
+        <p class="muted lead">사진을 넣으면 색과 분위기를 읽어 하프·오르골·첼로로 연주한 20초 남짓한 노래를 들려줘요. 같은 사진은 언제나 같은 노래예요.</p>
+        <label class="btn primary big block pick" id="pick">사진 고르기<input type="file" accept="image/*" id="file"></label>
         <p class="small muted dropnote">사진을 이 창에 끌어다 놓거나 Ctrl+V로 붙여넣어도 돼요.</p>
         <p id="msg" class="small msg" role="status"></p>
-        <div>
-          <p class="small muted">사진이 없으면 예시로 들어 보세요</p>
+        <div class="album">
+          <p class="hand">사진이 없으면, 예시 사진으로 들어 보세요 ↓</p>
           <div class="samples">${SAMPLES.map(k => `<button class="sample" type="button" data-k="${k}"><span class="thumb"></span><b>${k}</b></button>`).join('')}</div>
         </div>
         <div class="install hidden" id="install">
-          <button class="btn block" type="button" id="install-btn">📲 앱으로 설치하기</button>
+          <button class="btn block" type="button" id="install-btn">앱으로 설치하기</button>
           <p class="small muted" id="install-help" role="status" hidden></p>
         </div>
-        <p class="small muted">🔒 사진은 이 기기 안에서만 읽어요. 어디에도 올리지 않아요.</p>
+        <p class="small muted">사진은 이 기기 안에서만 읽어요. 어디에도 올리지 않아요.</p>
       </div>
       <div class="card how">
-        <h3>이렇게 노래가 돼요</h3>
+        <h3 class="hand">이렇게 노래가 돼요</h3>
         <ol>
           <li><b>사진 분석</b> — 색, 밝기, 선과 무늬, 빛의 흐름을 읽어요</li>
           <li><b>분위기를 글로</b> — 읽은 것을 몇 문장으로 옮겨요</li>
@@ -182,13 +184,13 @@ Router.on('/song', (root, params) => {
   const view = h(`
     <section class="song split s73">
       <div class="stack">
-        ${recv ? '<p class="notice">🎁 누군가 사진으로 만든 노래예요. 사진은 오지 않고 색과 노래만 왔어요.</p>' : ''}
-        <div class="stagewrap"><div class="stage"><div class="scanbar" hidden></div></div></div>
+        ${recv ? '<p class="notice">누군가 사진으로 만든 노래예요. 사진은 오지 않고 색과 노래만 왔어요.</p>' : ''}
+        <div class="stagewrap"><figure class="print"><div class="stage"><div class="scanbar" hidden></div></div><figcaption class="hand">${esc(title)}</figcaption></figure></div>
         <div class="strip" aria-hidden="true">${cols.map((c, k) => `<div style="background:${c}"><i style="bottom:${8 + seed.melody[k] * 10}%;background:${lightHex(c) ? '#111' : '#fff'}"></i></div>`).join('')}</div>
       </div>
       <div class="stack">
         <div>
-          <p class="small muted">${recv ? '받은 노래' : esc(cur.name)}</p>
+          <p class="hand note">${recv ? '받은 노래' : esc(cur.name)}</p>
           <h1 class="songtitle">${esc(title)}</h1>
           <p class="muted">${esc(summaryOf(song))} · ${Math.round(song.seconds)}초</p>
         </div>
@@ -198,7 +200,7 @@ Router.on('/song', (root, params) => {
         </div>
         ${IOS ? '<p class="small muted">소리가 안 들리면 옆면 무음 스위치를 확인해 주세요.</p>' : ''}
         <div class="card why">
-          <h3>이렇게 만들었어요</h3>
+          <h3 class="hand">이렇게 만들었어요</h3>
           <ol class="steps">
             <li><b>사진 분석</b>
               <p class="chips">${mood.colors.map(c => `<span class="chip"><span class="sw" style="background:${c.hex}"></span>${esc(c.name)}</span>`).join('')}</p>
@@ -214,10 +216,10 @@ Router.on('/song', (root, params) => {
           <details><summary>음으로 옮긴 규칙 자세히</summary><ul class="small rules">${why.map(e => `<li>${e.color ? `<span class="sw" style="background:${e.color}"></span>` : ''}${esc(e.text)} <span class="muted">(${esc(e.detail)})</span></li>`).join('')}</ul></details>
         </div>
         <div class="row share">
-          <button class="btn primary grow" id="share" type="button">🔗 링크로 보내기</button>
+          <button class="btn primary grow" id="share" type="button">링크로 보내기</button>
           <button class="btn" id="copy" type="button">링크 복사</button>
         </div>
-        <a class="btn ghost block" href="#/" id="again">${recv ? '📷 내 사진으로도 만들기' : '📷 다른 사진 넣기'}</a>
+        <a class="btn ghost block" href="#/" id="again">${recv ? '내 사진으로도 만들기' : '다른 사진 넣기'}</a>
       </div>
     </section>`);
   $('.stage', view).prepend(pic);
