@@ -51,6 +51,7 @@
     warm: [-0.06, 0.12]                  // 차가움 / 중간 / 따뜻함
   };
   function bin(v, cuts) { var k = 0; while (k < cuts.length && v >= cuts[k]) k++; return k; }
+  var clamp = function (v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; };
   function deg(scale, base, idx) { var n = scale.length, o = Math.floor(idx / n); return base + scale[idx - o * n] + 12 * o; }
   function fold(m, lo, hi) { while (m > hi) m -= 12; while (m < lo) m += 12; return m; }
   function hexHsl(hex) {
@@ -89,6 +90,17 @@
     };
   }
 
+  /* ---------- 사진 분위기의 기운: 0 고요 · 1 보통 · 2 풍성 ---------- */
+  // 사용자 지시(2026-11-30): 가운데 구간이 늘 과하게 풍성해짐 → 사진 분위기가 고요하면 곡 끝까지 고요하게.
+  // 밝기·선명함·장조·칸마다 진한 색이 많을수록 기운이 크다. 어두운 단조 사진과 색이 거의 없는 사진은 고요.
+  function energy(seed) {
+    var vel = 0; for (var i = 0; i < 16; i++) vel += seed.vel[i];
+    var s = (seed.register + 1) + seed.pad + (seed.mode === 'maj' ? 1 : 0) + (vel >= 16 ? 1 : 0);
+    return s <= 1 || (seed.register < 0 && seed.mode === 'min' && s <= 2) ? 0 : s >= 4 ? 2 : 1;
+  }
+  // 실제 빠르기: 고요한 사진은 선이 많아도 84BPM 을 넘지 않는다(설정값의 bpm 은 링크 때문에 그대로 둔다)
+  function tempo(seed) { return energy(seed) === 0 ? Math.min(seed.bpm, 84) : seed.bpm; }
+
   /* ---------- 악기 구성 ---------- */
   // 설정값의 lead 이름(pluck·piano·bell)은 이미 보낸 링크 때문에 그대로 두고, 여기서 실제 악기로 옮긴다
   // 멜로디는 하프나 오르골(사용자 지시, 2026-11-30: 기계음 같고 음이 넘어갈 때 딱딱하다 → 부드럽게 울리는 악기로)
@@ -96,13 +108,13 @@
   var LEAD_INST = { pluck: 'harp', piano: 'musicbox', bell: 'musicbox' };
   var COMP_INST = { pluck: 'guitar', piano: 'piano', bell: 'harp' };
   function arrange(seed) {
-    var lead = LEAD_INST[seed.lead] || 'musicbox';
+    var lead = LEAD_INST[seed.lead] || 'musicbox', E = energy(seed);
     return {
       lead: lead,
       comp: COMP_INST[seed.lead] || 'piano',
       bass: 'bass',
-      spark: lead === 'harp' && seed.pad === 1 ? 'musicbox' : '',   // 색이 선명한 하프 곡에만 오르골 반짝임(실제로 울릴 때만 적음. 오르골 곡은 멜로디가 이미 반짝임)
-      hat: seed.rhythm >= 3 ? 'shaker' : ''
+      spark: lead === 'harp' && seed.pad === 1 && E > 0 ? 'musicbox' : '',   // 색이 선명한 하프 곡에만 오르골 반짝임(실제로 울릴 때만 적음. 오르골 곡은 멜로디가 이미 반짝임)
+      hat: E === 2 ? (seed.rhythm >= 3 ? 'shaker' : '') : E === 1 && seed.rhythm >= 4 ? 'shaker' : ''   // 고요한 곡에는 셰이커 없음
     };
   }
   var ARPEGGIO = { guitar: 1, harp: 1 };                 // 화음을 한 음씩 풀어서 치는 반주 악기(줄). 피아노는 화음을 한 번에
@@ -114,14 +126,15 @@
   // 한 마디의 멜로디 리듬(8분음표 8칸). 그 마디가 읽는 사진 두 칸에서 정한다:
   //   색이 평균보다 진한 칸 → 촘촘하게, 옅은 칸 → 성기게 / 다음 칸으로 빛 높이가 크게 바뀌면 → 촘촘하게
   //   두 마디 악구의 끝(2·4·6번째 마디 뒤 반)과 마무리 마디는 성기게(숨 쉴 자리). 앞 마디와 똑같으면 한쪽을 바꾼다
-  function barRhythm(seed, bar, prev) {
+  // rl: 이 곡에서 쓰는 리듬 단계(고요한 곡은 1단계를 넘지 않음), top: 반 마디 촘촘함의 상한(고요한 곡은 2)
+  function barRhythm(seed, bar, prev, rl, top) {
     var velSum = 0, i; for (i = 0; i < 16; i++) velSum += seed.vel[i];
     var lv = [0, 1].map(function (h) {
       var c = bar * 2 + h, move = Math.abs(seed.melody[Math.min(15, c + 1)] - seed.melody[c]), d = seed.vel[c] * 16 - velSum;
-      var L = HALF_BASE[seed.rhythm][h] + (d >= 8 ? 1 : d <= -8 ? -1 : 0) + (move >= 2 ? 1 : 0);
+      var L = HALF_BASE[rl][h] + (d >= 8 ? 1 : d <= -8 ? -1 : 0) + (move >= 2 ? 1 : 0);
       if (bar === BARS - 2) L -= 1;
       if (h === 1 && bar % 2 === 1) L -= 1;
-      return Math.max(0, Math.min(3, L));
+      return Math.max(0, Math.min(top, L));
     });
     var build = function () {
       return lv.reduce(function (out, L, h) { var v = HALF[L]; return out.concat(v[(seed.melody[bar * 2 + h] + (bar >> 1)) % v.length]); }, []);
@@ -142,8 +155,24 @@
     var root = rootMidi(seed), leadBase = root + 12 * seed.register, ev = [], peakDone = false, chords = [];
     var def = arrange(seed), arr = {};
     ['lead', 'comp', 'bass', 'spark', 'hat'].forEach(function (k) { arr[k] = spec && typeof spec[k] === 'string' ? spec[k] : def[k]; });
-    var VEL = [0.42, 0.56, 0.7], intro = [0.9, 0.8, 0.7][seed.dyn];
-    var speed = seed.rhythm >= 2 ? 'fast' : 'slow', walk = WALK[seed.rhythm === 0 ? 0 : seed.rhythm <= 2 ? 1 : 2], prevPat = null, prevComp = -1, prevBass = -1;
+    // 기운(고요·보통·풍성)에 따라: 리듬 단계·반주 빠르기·베이스 걸음·세기
+    var E = energy(seed), rl = E === 0 ? Math.min(seed.rhythm, 1) : seed.rhythm, top = E === 0 ? 2 : 3;
+    var speed = rl >= [9, 3, 2][E] ? 'fast' : 'slow', walk = WALK[E === 0 || rl === 0 ? 0 : rl <= 2 ? 1 : 2], prevPat = null, prevComp = -1, prevBass = -1;
+    // 셈여림(사용자 지시 2026-11-30: 전체적으로 음이 강하고 강·중·약이 없음)
+    //   마디 안: 1박 강 · 3박 중강 · 2·4박 약 · 뒷박 더 약 / 2마디 악구: 가운데로 살짝 커졌다 끝에서 잦아듦
+    //   곡 전체: 도입은 여리게 → 가운데는 기운만큼만 부풂(고요한 곡은 거의 그대로) → 마무리로 잦아듦
+    var BASEV = { lead: [0.4, 0.48, 0.55][E], comp: [0.2, 0.24, 0.28][E], bass: [0.36, 0.44, 0.52][E] };
+    var ACCENT = [1, 0.58, 0.74, 0.58, 0.86, 0.58, 0.74, 0.58], arch = [0.02, 0.12, 0.2][E], start = [0.89, 0.84, 0.8][E];
+    var COLV = E === 0 ? [0.95, 1, 1.05] : [0.88, 1, 1.12];   // 칸의 색이 진할수록 조금 세게(고요한 곡은 폭을 좁게)
+    var shape = function (beat) {
+      var x = beat / (BARS * BEATS);
+      if (x < 0.25) return start + (0.9 - start) * x / 0.25;
+      if (x < 0.75) return 0.9 + arch * Math.sin(Math.PI * (x - 0.25) / 0.5);
+      return 0.9 - 0.25 * (x - 0.75) / 0.25;
+    };
+    var phrase = function (beat) { return 0.94 + 0.1 * Math.sin(Math.PI * (beat % 8) / 8); };
+    var V = function (x, lo) { return Math.round(clamp(x, lo || 0.12, 0.95) * 100) / 100; };
+    var acc = function (beat) { return ACCENT[Math.round((beat % BEATS) * 2) % 8]; };
     var chordAt = function (bar) {
       if (bar === BARS - 1) return 0;                       // 마지막 마디는 으뜸화음
       if (bar === BARS - 2) return prog[3] === 0 ? prog[2] : prog[3];
@@ -151,51 +180,54 @@
     };
     for (var bar = 0; bar < BARS; bar++) {
       var ch = chordAt(bar), t0 = bar * BEATS, last = bar === BARS - 1;
-      var section = bar < 2 ? 'intro' : bar < 6 ? 'dev' : 'close', gain = section === 'intro' ? intro : section === 'dev' ? 1 : 0.85;
+      var section = bar < 2 ? 'intro' : bar < 6 ? 'dev' : 'close';
       var tones = [0, 2, 4].map(function (k) { return deg(scale, root - 12, ch + k); });
       var pcs = tones.map(function (m) { return ((m % 12) + 12) % 12; });
-      var low = tones.map(function (m) { return fold(m, 43, 67); }).sort(function (a, b) { return a - b; }), cv = section === 'dev' ? 0.3 : 0.24, cv2 = Math.round((cv - 0.06) * 100) / 100;
+      var low = tones.map(function (m) { return fold(m, 43, 67); }).sort(function (a, b) { return a - b; });
+      var cv = function (beat) { return V(BASEV.comp * acc(beat) * shape(t0 + beat)); };
       chords.push(pcs);
       if (last) {                                           // 마지막 마디: 화음을 한 번에 길게
-        low.forEach(function (m) { ev.push({ t: t0, dur: BEATS, midi: m, vel: cv, inst: 'comp' }); });
+        low.forEach(function (m) { ev.push({ t: t0, dur: BEATS, midi: m, vel: cv(0), inst: 'comp' }); });
       } else if (ARPEGGIO[arr.comp]) {                      // 통기타·하프 반주: 화음을 한 음씩 풀어서(느리면 4분음표, 아니면 8분음표). 틀은 마디마다 바뀜
         prevComp = pick(STRUM[speed], bar, seed.melody[bar * 2], prevComp);
         STRUM[speed][prevComp].forEach(function (k, q) {
-          if (k >= 0) ev.push({ t: t0 + q / 2, dur: speed === 'fast' ? 1 : 2, midi: low[k], vel: q === 0 ? cv : cv2, inst: 'comp' });
+          if (k >= 0) ev.push({ t: t0 + q / 2, dur: speed === 'fast' ? 1 : 2, midi: low[k], vel: cv(q / 2), inst: 'comp' });
         });
       } else {                                              // 피아노 반주: 화음을 한 번에 / 낮은 음과 위 두 음을 나눠서. 틀은 마디마다 바뀜
         prevComp = pick(KEYS[speed], bar, seed.melody[bar * 2], prevComp);
         KEYS[speed][prevComp].forEach(function (hit, i, hits) {
           var notes = hit[1] === 'lo' ? [low[0]] : hit[1] === 'up' ? [low[1], low[2]] : low, until = i + 1 < hits.length ? hits[i + 1][0] : BEATS;
-          notes.forEach(function (m) { ev.push({ t: t0 + hit[0], dur: until - hit[0], midi: m, vel: i ? cv2 : cv, inst: 'comp' }); });
+          notes.forEach(function (m) { ev.push({ t: t0 + hit[0], dur: until - hit[0], midi: m, vel: cv(hit[0]), inst: 'comp' }); });
         });
       }
-      if (section !== 'intro') {                            // 베이스는 전개부터. 걸음 모양도 마디마다 바뀜
+      if (section !== 'intro') {                            // 베이스는 전개부터. 걸음 모양도 마디마다 바뀜(고요한 곡은 긴 음만)
         var b0 = fold(deg(scale, root - 24, ch), 36, 48), b5 = fold(deg(scale, root - 24, ch + 4), 36, 48);
-        if (last) ev.push({ t: t0, dur: BEATS, midi: b0, vel: 0.55, inst: 'bass' });
+        if (last) ev.push({ t: t0, dur: BEATS, midi: b0, vel: V(BASEV.bass * shape(t0)), inst: 'bass' });
         else {
           prevBass = pick(walk, bar, seed.melody[bar * 2 + 1], prevBass);
-          walk[prevBass].forEach(function (st, i) { ev.push({ t: t0 + st[0], dur: st[1], midi: st[2] ? b5 : b0, vel: i ? 0.45 : 0.55, inst: 'bass' }); });
+          walk[prevBass].forEach(function (st) { ev.push({ t: t0 + st[0], dur: st[1], midi: st[2] ? b5 : b0, vel: V(BASEV.bass * (st[0] ? 0.82 : 1) * shape(t0 + st[0])), inst: 'bass' }); });
         }
       }
-      if (last) { ev.push({ t: t0, dur: BEATS, midi: fold(leadBase, 48, 91), vel: 0.6, inst: 'lead' }); break; } // 으뜸음 하나를 길게
-      var pat = barRhythm(seed, bar, prevPat); prevPat = pat;
+      if (last) { ev.push({ t: t0, dur: BEATS, midi: fold(leadBase, 48, 91), vel: V(BASEV.lead * 0.8 * shape(t0)), inst: 'lead' }); break; } // 으뜸음 하나를 길게, 여리게 끝냄
+      var pat = barRhythm(seed, bar, prevPat, rl, top); prevPat = pat;
       for (var q = 0; q < 8; q++) {
         if (!pat[q]) continue;
         var col = bar * 2 + (q >> 2), nextCol = Math.min(15, col + 1), strong = q % 4 === 0;
         var dir = seed.melody[nextCol] > seed.melody[col] ? 1 : seed.melody[nextCol] < seed.melody[col] ? -1 : (col % 2 ? -1 : 1);
         var idx = seed.melody[col] + [0, 1, 2, 1][q % 4] * dir, m = deg(penta, leadBase, idx);
+        var peakNote = false;
         if (strong) {                                       // 센박은 그 마디 화음의 구성음
           for (var k = 0; k < 5; k++) { var c = deg(penta, leadBase, idx - k); if (pcs.indexOf(((c % 12) + 12) % 12) >= 0) { m = c; break; } }
-          if (!peakDone && section === 'dev' && col === seed.peak) { m += 12; peakDone = true; } // 절정: 한 옥타브 위 1번
+          if (!peakDone && section === 'dev' && col === seed.peak) { m += 12; peakDone = peakNote = true; } // 절정: 한 옥타브 위 1번
         }
         var steps = 1; while (q + steps < 8 && !pat[q + steps] && steps < 4) steps++;
-        ev.push({ t: t0 + q / 2, dur: steps / 2, midi: fold(m, 48, 91), vel: Math.round(VEL[seed.vel[col]] * gain * (strong ? 1 : 0.85) * 100) / 100, inst: 'lead' });
+        var bt = t0 + q / 2, lv = BASEV.lead * COLV[seed.vel[col]] * ACCENT[q] * phrase(bt) * shape(bt) * (peakNote ? (E ? 1.1 : 1.03) : 1);
+        ev.push({ t: bt, dur: steps / 2, midi: fold(m, 48, 91), vel: V(lv), inst: 'lead' });
       }
-      if (section === 'dev' && seed.pad === 1 && arr.spark) ev.push({ t: t0 + 3, dur: 1, midi: fold(tones[1] + 24, 72, 96), vel: 0.2, inst: 'spark' }); // 반짝임
+      if (section === 'dev' && seed.pad === 1 && arr.spark) ev.push({ t: t0 + 3, dur: 1, midi: fold(tones[1] + 24, 72, 96), vel: V(0.2 * shape(t0 + 3)), inst: 'spark' }); // 반짝임
       if (section !== 'intro' && arr.hat) for (var hq = 0; hq < 8; hq++) {   // 셰이커: 홀수째 마디는 정박, 짝수째 마디는 2·4박을 세게
         if (bar % 2 === 1 && hq === 7) continue;                             // 악구 끝은 한 칸 쉼
-        ev.push({ t: t0 + hq / 2, dur: 0.25, midi: 0, vel: hq % 2 ? 0.08 : bar % 2 ? (hq % 4 === 2 ? 0.14 : 0.1) : 0.13, inst: 'hat' });
+        ev.push({ t: t0 + hq / 2, dur: 0.25, midi: 0, vel: V((hq % 2 ? 0.08 : bar % 2 ? (hq % 4 === 2 ? 0.14 : 0.1) : 0.13) * shape(t0 + hq / 2), 0.05), inst: 'hat' });
       }
     }
     if (arr.lead === 'musicbox') {                          // 오르골은 높은 음역(C4~C7)에서 운다: 멜로디 전체를 옥타브 단위로 올림(모양은 그대로)
@@ -204,7 +236,9 @@
       while (lo + up < 64 && hi + up + 12 <= 96) up += 12;
       mel.forEach(function (e) { e.midi += up; });
     }
-    return finish('D', seed, seed.bpm, seed.key, mode, seed.lead, ev, arr, chords);
+    var song = finish('D', seed, tempo(seed), seed.key, mode, seed.lead, ev, arr, chords);
+    song.energy = E;                                        // 소리 굽기에서 울림 길이를 정할 때 씀
+    return song;
   }
 
   // B. 스캔만: C장조 5음계·96BPM 고정. 칸마다 2박, 두 음
@@ -254,10 +288,10 @@
     if (seed.gray) out.push({ k: 'mode', text: '색이 거의 없는 사진이라 밝고 어두움만으로 멜로디를 만들었어요', detail: '흑백 → 라 단조 고정' });
     else if (seed.mode === 'maj') out.push({ k: 'mode', text: '밝고 선명한 사진이라 환한 느낌의 음계를 골랐어요', detail: '장조' });
     else out.push({ k: 'mode', text: '어둡고 차분한 사진이라 잔잔한 느낌의 음계를 골랐어요', detail: '단조' });
-    var lv = BPM.indexOf(seed.bpm);   // 음의 촘촘함은 리듬 단계에서, 빠르기 말은 실제 빠르기에서 고른다(둘이 어긋나지 않게)
-    var pace = (seed.rhythm <= 1 ? '단순하고 고요한 사진이라 음을 듬성듬성 놓고 ' : seed.rhythm === 2 ? '적당히 짜임새 있는 사진이라 음을 알맞게 놓고 ' : '무늬와 선이 많은 사진이라 음을 촘촘하게 놓고 ')
+    var bpm = tempo(seed), E = energy(seed), lv = BPM.indexOf(bpm);   // 음의 촘촘함은 리듬 단계에서, 빠르기 말은 실제 빠르기에서 고른다(둘이 어긋나지 않게)
+    var pace = (seed.rhythm <= 1 ? '단순하고 고요한 사진이라 음을 듬성듬성 놓고 ' : E === 0 ? '선과 무늬는 많지만 어둡고 차분한 사진이라 음을 성기게 놓고 ' : seed.rhythm === 2 ? '적당히 짜임새 있는 사진이라 음을 알맞게 놓고 ' : '무늬와 선이 많은 사진이라 음을 촘촘하게 놓고 ')
       + (lv <= 1 ? '느리게 연주해요' : lv === 2 ? '걷는 빠르기로 연주해요' : '빠르게 연주해요');
-    out.push({ k: 'pace', text: pace, detail: seed.bpm + 'BPM · 리듬 ' + seed.rhythm + '단계' });
+    out.push({ k: 'pace', text: pace, detail: bpm + 'BPM · 리듬 ' + seed.rhythm + '단계 · ' + ['처음부터 끝까지 고요하게', '가운데에서 조금 커지게', '가운데에서 풍성하게'][E] });
     if (!seed.gray) out.push({ k: 'key', text: '가장 넓은 색이 이 곡의 중심음 \'' + NOTE_KO[seed.key] + '\'를 정했어요', color: '#' + seed.colors[0], detail: NOTE_EN[seed.key] + (seed.mode === 'maj' ? ' 장조' : ' 단조') });
     out.push({ k: 'scan', text: '사진을 왼쪽에서 오른쪽으로 읽었어요. 밝은 곳이 위에 있을수록 높은 음이 나고, 색이 진하거나 빛이 크게 바뀌는 칸에서는 음이 촘촘해져요', detail: '세로줄 16칸 → 8마디, 마디마다 리듬이 달라짐' });
     var ar = arrange(seed);
@@ -288,6 +322,6 @@
     METHODS: ['D', 'B', 'A'], METHOD_NAME: { D: '분위기 + 스캔', B: '스캔만', A: '팔레트(지금 방식)' },
     PENTA: PENTA, SCALE: SCALE, PROG: PROG, RHYTHM: RHYTHM, BPM: BPM, LEADS: LEADS, CUT: CUT, NOTE_KO: NOTE_KO, NOTE_EN: NOTE_EN,
     INST_KO: INST_KO, hexHsl: hexHsl,
-    toSeed: toSeed, arrange: arrange, compose: compose, explain: explain, rootMidi: rootMidi, signature: signature, distance: distance
+    toSeed: toSeed, arrange: arrange, energy: energy, tempo: tempo, compose: compose, explain: explain, rootMidi: rootMidi, signature: signature, distance: distance
   };
 });
