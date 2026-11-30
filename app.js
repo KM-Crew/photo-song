@@ -1,4 +1,4 @@
-/* app.js — 색의 노래: 사진 → 노래 (첫 화면 · 결과 · 받은 노래)
+/* app.js — 카르픽토리아: 사진 → 노래 (첫 화면 · 결과 · 받은 노래)
    흐름: ① 사진 분석(song/analyze → compose.toSeed) → ② 분위기를 글로(song/prompt.mood) → ③ 음악 주문서(prompt.prompt)
         → ④ 음원 생성(compose 방식 D + 주문서의 악기 구성 → song/render 가 악기 소리로 연주)
    사진은 메모리에만 둔다. 서버·저장·외부 요청 없음. */
@@ -79,7 +79,7 @@ const INSTALL_HELP = {
 };
 function refreshInstall() { const box = $('#install'); if (box) box.classList.toggle('hidden', !installMode()); }
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); install.prompt = e; refreshInstall(); });
-addEventListener('appinstalled', () => { install.prompt = null; install.done = true; refreshInstall(); toast('설치했어요. 홈 화면에서 색의 노래를 열어 보세요'); });
+addEventListener('appinstalled', () => { install.prompt = null; install.done = true; refreshInstall(); toast('설치했어요. 홈 화면에서 카르픽토리아를 열어 보세요'); });
 async function doInstall(help) {
   const mode = installMode();
   if (mode === 'prompt') {
@@ -256,7 +256,7 @@ Router.on('/song', (root, params) => {
     audio.raf = requestAnimationFrame(tick);
   }
   btn.onclick = () => (audio.playing ? stop() : play());
-  $('#share', view).onclick = () => shareText('색의 노래', `사진으로 만든 노래 '${title}', 들어 볼래?`, link);
+  $('#share', view).onclick = () => shareText('카르픽토리아', `사진으로 만든 노래 '${title}', 들어 볼래?`, link);
   $('#copy', view).onclick = () => copyText(link);
 
   const onKey = e => { if (e.code === 'Space' && !e.target.closest('input, textarea, select, button, a, summary')) { e.preventDefault(); btn.click(); } };

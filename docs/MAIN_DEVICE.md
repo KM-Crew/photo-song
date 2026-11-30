@@ -7,7 +7,7 @@
 
 | 이름 | 내용 |
 |---|---|
-| 하입바이브 출품작 | 하입바이브 하입소문 공모전(마감 2026-11-30 23:59, 제출 후 수정 불가) 출품작은 **색의 노래 — 사진을 넣으면 분석해서 노래로**. 저장소 `KM-Crew/photo-song`(주소 https://km-crew.github.io/photo-song/). 진행은 그 저장소 `PROGRESS.md` |
+| 하입바이브 출품작 | 하입바이브 하입소문 공모전(마감 2026-11-30 23:59, 제출 후 수정 불가) 출품작은 **카르픽토리아 — 사진을 넣으면 분석해서 노래로**. 저장소 `KM-Crew/photo-song`(주소 https://km-crew.github.io/photo-song/). 진행은 그 저장소 `PROGRESS.md` |
 | "백업된 자료 로드해" | 사용자가 다른 지시 없이 이렇게 말하면 **photo-song(이미지로 노래 만들기 사이트)** 내용을 불러온다: `git fetch`·pull → `PROGRESS.md`·`AGENTS.md` 읽기 → 현재 상태와 다음 할 일 보고 |
 | 공모전 항상 배포 | KM-Crew 저장소 수정은 테스트 통과 후 **묻지 않고** 브랜치 → PR → 스쿼시 병합(`gh pr merge <번호> -R KM-Crew/<저장소> --squash --delete-branch`, 다른 명령과 묶지 말고 단독 실행) → Pages 배포 확인(`gh run watch`) → 바뀐 화면을 `?v=<유닉스시간>#/<화면>` 주소로 브라우저에 띄운다. js·css를 고치면 `index.html`의 `?v=` 값을 올린다 |
 | 모바일 먼저 | 사용자는 주로 휴대폰으로 시험한다. 모바일을 먼저 맞추고 PC(900px 이상 2단)도 되게 한다 |

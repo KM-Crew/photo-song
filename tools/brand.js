@@ -1,4 +1,4 @@
-// tools/brand.js — 색의 노래 아이콘·미리보기 그림을 직접 그려 PNG로 만든다(글꼴 이모지·남의 그림 없음).
+// tools/brand.js — 카르픽토리아 아이콘·미리보기 그림을 직접 그려 PNG로 만든다(글꼴 이모지·남의 그림 없음).
 // 그림: 흰 음표(♫) + 사진에서 읽은 듯한 색 막대 7개 = "사진의 색이 노래가 된다".
 // 만드는 파일(저장소 루트): icon-512.png · icon-maskable-512.png(안전 영역 안) · icon-192.png · apple-touch-icon.png(180, 꽉 찬 사각)
 //                          favicon.png(64) · og.png(1200×630, 예시 '노을'을 실제로 분석한 사진·색 띠)
@@ -45,8 +45,8 @@ const ogHtml = () => `<!doctype html><html lang="ko"><head><meta charset="utf-8"
   .strip{display:flex;gap:6px;margin-top:18px;height:92px;align-items:flex-end}
   .strip div{flex:1;border-radius:7px;position:relative}
 </style></head><body>
-  <div class="l"><div class="brand"><img src="data:image/svg+xml;base64,${Buffer.from(iconSvg()).toString('base64')}" alt="">색의 노래</div>
-  <h1>내 사진은<br>어떤 노래일까?</h1><p>사진을 넣으면 색과 분위기를 읽어<br>하프와 오르골로 들려줘요</p></div>
+  <div class="l"><div class="brand"><img src="data:image/svg+xml;base64,${Buffer.from(iconSvg()).toString('base64')}" alt="">카르픽토리아</div>
+  <h1>내 사진은<br>어떤 노래일까?</h1><p>사진을 넣으면 색과 분위기를 읽어<br>하프·오르골·첼로로 들려줘요</p></div>
   <div class="r"><div class="photo"><canvas id="pic" width="440" height="330"></canvas><div class="scan"></div></div><div class="strip" id="strip"></div></div>
 </body></html>`;
 
@@ -69,7 +69,7 @@ const ogHtml = () => `<!doctype html><html lang="ko"><head><meta charset="utf-8"
 
     // 미리보기 그림: 예시 '노을'을 앱과 같은 모듈로 분석해 사진·색 띠·멜로디 높이를 그린다
     await page.setViewport({ width: 1200, height: 630, deviceScaleFactor: 1 });
-    await page.setContent(ogHtml(), { waitUntil: 'networkidle0' });
+    await page.setContent(ogHtml(), { waitUntil: 'load', timeout: 60000 });   // networkidle0 은 끝나지 않을 때가 있어 load 뒤 아래에서 document.fonts.ready 를 기다림
     for (const m of ['samples', 'analyze']) await page.addScriptTag({ path: path.join(ROOT, 'song', m + '.js') });
     await page.evaluate(() => {
       const c = document.getElementById('pic'), x = c.getContext('2d'), w = 384, h = 288;

@@ -115,7 +115,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await page.goto(URL0, { waitUntil: 'load' });
     const man = await page.evaluate(async () => { const l = document.querySelector('link[rel=manifest]'); const r = await fetch(l.href); return await r.json(); });
     const icons = man.icons || [], pngSize = f => { const b = fs.readFileSync(path.join(__dirname, '..', f)); return b.readUInt32BE(16) + 'x' + b.readUInt32BE(20); };
-    ok('설치: 앱 정보(이름·시작 주소·standalone·테마색·아이콘 192·512·maskable, 파일 크기 일치)', man.short_name === '색의 노래' && man.display === 'standalone' && man.start_url && man.theme_color === '#6d4bd8'
+    ok('설치: 앱 정보(이름·시작 주소·standalone·테마색·아이콘 192·512·maskable, 파일 크기 일치)', man.short_name === '카르픽토리아' && man.display === 'standalone' && man.start_url && man.theme_color === '#6d4bd8'
       && ['192x192', '512x512'].every(s => icons.some(i => i.sizes === s && (i.purpose || 'any') === 'any')) && icons.some(i => i.purpose === 'maskable') && icons.every(i => pngSize(i.src) === i.sizes) && pngSize('apple-touch-icon.png') === '180x180',
       icons.map(i => i.src + ' ' + i.sizes + ' ' + (i.purpose || '')).join(', '));
     const swState = await page.evaluate(async () => { const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 8000))]); return reg && reg.active ? reg.active.state : null; });
