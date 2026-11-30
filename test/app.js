@@ -33,7 +33,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     // 1. 첫 화면
     await page.goto(URL0, { waitUntil: 'load' });
     await page.waitForSelector('.sample canvas');
-    ok(P + '첫 화면: 사진 고르기·예시 3개', await ev(() => !!document.querySelector('#file[accept="image/*"]') && document.querySelectorAll('.sample canvas').length === 3));
+    ok(P + '첫 화면: 사진 고르기·예시 5개(사다리꼴)', await ev(() => !!document.querySelector('#file[accept="image/*"]') && document.querySelectorAll('.sample canvas').length === 5));
     ok(P + '첫 화면: 가로 넘침 없음', await noOverflow());
     ok(P + '첫 화면: 이름 없는 버튼 0', (await unnamed()) === 0);
     ok(P + '모바일/PC 배치', await ev(w => document.documentElement.classList.contains(w >= 900 ? 'pc' : 'mobile'), vp.width));
