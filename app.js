@@ -4,7 +4,7 @@
    사진은 메모리에만 둔다. 서버·저장·외부 요청 없음. */
 'use strict';
 const A = LabAnalyze, C = LabCompose, R = LabRender, L = LabSeedLink, S = LabSamples, P = LabPrompt;
-const SAMPLES = ['노을', '숲', '야경'];
+const SAMPLES = ['설경', '노을', '숲', '야경', '네온'];   // ▲▼▲▼▲ 로 맞물려 사다리꼴 액자가 됨
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const cur = { seed: null, cols: null, pic: null, name: '', auto: false };   // 지금 사진의 곡(새로고침하면 사라짐)
 const audio = { ctx: null, playing: null, raf: 0 };
