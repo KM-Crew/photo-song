@@ -44,6 +44,10 @@
 | `song/seedlink.js` | 곡 설정값 ↔ 링크 글자열 |
 | `song/samples.js` | 예시 그림(코드로 그림) |
 | `core.js`·`core.css` | KM-Crew 공용 틀(라우터·화면 모드·공유) |
+| `manifest.webmanifest`·`sw.js` | 앱으로 설치(홈 화면 아이콘·전체 화면·연결 없이 열기). 서비스 워커는 네트워크 우선 |
+| `tools/brand.js` | 아이콘·미리보기 그림(og.png)을 직접 그려 만듦 |
+| `tools/submit-assets.js` | 공모전 등록용 대표 이미지 5장·앱 화면·30초 영상 |
+| `docs/submit/` | 하입소문 공모전 등록 자료(SUBMIT.md에 칸별 입력값) |
 
 설계 근거(사례 조사·분석 기법·변환 방식 비교·호환성): [color-melody `docs/prep/`](https://github.com/KM-Crew/color-melody/tree/main/docs/prep) — 모듈은 그곳 `lab/`에서 옮겨 왔고, 이제 이 저장소가 원본입니다.
 

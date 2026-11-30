@@ -18,6 +18,9 @@
 .sample b { font-size: 14px; }
 .card h3:first-child { margin-top: 0; }
 .home .how { text-align: left; }
+/* 앱으로 설치 */
+.install .btn { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.install p { margin: 8px 2px 0; line-height: 1.5; }
 .pc .home .stack { text-align: left; }
 .how ol { margin: 8px 0 0; padding-left: 22px; }
 .how li + li { margin-top: 6px; }

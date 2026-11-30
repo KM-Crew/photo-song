@@ -106,6 +106,53 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(P + '막힌 외부 요청은 글꼴뿐(없어도 동작)', external.every(u => /pretendard/.test(u)), external.join(', '));
     await page.close();
   }
+
+  // 9. 앱으로 설치(PWA): 앱 정보·아이콘·서비스 워커·설치 가능 판정·연결 없이 열기·설치 버튼 (요청 가로채기 없는 새 페이지)
+  {
+    const page = await browser.newPage(), errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.setViewport(VPS[0]);
+    await page.goto(URL0, { waitUntil: 'load' });
+    const man = await page.evaluate(async () => { const l = document.querySelector('link[rel=manifest]'); const r = await fetch(l.href); return await r.json(); });
+    const icons = man.icons || [], pngSize = f => { const b = fs.readFileSync(path.join(__dirname, '..', f)); return b.readUInt32BE(16) + 'x' + b.readUInt32BE(20); };
+    ok('설치: 앱 정보(이름·시작 주소·standalone·테마색·아이콘 192·512·maskable, 파일 크기 일치)', man.short_name === '색의 노래' && man.display === 'standalone' && man.start_url && man.theme_color === '#6d4bd8'
+      && ['192x192', '512x512'].every(s => icons.some(i => i.sizes === s && (i.purpose || 'any') === 'any')) && icons.some(i => i.purpose === 'maskable') && icons.every(i => pngSize(i.src) === i.sizes) && pngSize('apple-touch-icon.png') === '180x180',
+      icons.map(i => i.src + ' ' + i.sizes + ' ' + (i.purpose || '')).join(', '));
+    const swState = await page.evaluate(async () => { const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 8000))]); return reg && reg.active ? reg.active.state : null; });
+    ok('설치: 서비스 워커 동작', swState === 'activated', String(swState));
+    await page.reload({ waitUntil: 'load' }); await wait(500);
+    const cdp = await page.target().createCDPSession();
+    const inst = await cdp.send('Page.getInstallabilityErrors');
+    ok('설치: Chrome 설치 가능 판정(오류 0)', inst.installabilityErrors.length === 0, JSON.stringify(inst.installabilityErrors));
+    const cached = await page.evaluate(async () => { const c = await caches.open('photo-song-1'); return (await c.keys()).map(r => new URL(r.url).pathname); });
+    ok('설치: 앱 파일을 기기에 저장(첫 화면·스크립트·스타일·아이콘)', ['/photo-song/', '/photo-song/app.js', '/photo-song/core.js', '/photo-song/song/render.js', '/photo-song/style.css', '/photo-song/icon-192.png'].every(p => cached.includes(p)), cached.length + '개');
+    // 연결 없이: 페이지와 서비스 워커 둘 다 오프라인으로
+    const swTarget = await browser.waitForTarget(t => t.type() === 'service_worker' && /photo-song\/sw\.js/.test(t.url()), { timeout: 5000 }).catch(() => null);
+    const offline = { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 };
+    let swCdp = null;
+    if (swTarget) { swCdp = await swTarget.createCDPSession(); await swCdp.send('Network.enable'); await swCdp.send('Network.emulateNetworkConditions', offline); }
+    await page.setOfflineMode(true);
+    let offOk = false;
+    try {
+      await page.goto(URL0 + '?off=' + Date.now() + '#/', { waitUntil: 'load', timeout: 15000 });
+      await page.waitForSelector('.sample canvas', { timeout: 8000 });
+      await page.click('.sample[data-k="숲"]'); await page.waitForSelector('.songtitle', { timeout: 8000 }); await wait(1200);
+      offOk = await page.evaluate(() => !!App.audio.playing);
+    } catch (e) { offOk = false; }
+    ok('설치: 연결이 없어도 열리고 예시로 곡이 재생됨(서비스 워커도 오프라인)', offOk && !!swCdp, swCdp ? '' : '서비스 워커 대상 못 찾음');
+    await page.setOfflineMode(false);
+    if (swCdp) await swCdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    // 설치 버튼: 터치 기기에서 보이고, 누르면 설치 창 또는 방법 안내
+    await page.goto(URL0 + '#/', { waitUntil: 'load' }); await page.waitForSelector('#install');
+    const before = await page.evaluate(() => ({ shown: !document.querySelector('#install').classList.contains('hidden'), mode: App.installMode() }));
+    await page.click('#install-btn'); await wait(300);
+    const after = await page.evaluate(() => ({ mode: App.installMode(), help: document.querySelector('#install-help').hidden ? '' : document.querySelector('#install-help').textContent }));
+    ok('설치: 휴대폰 화면에 \'앱으로 설치하기\' 버튼, 누르면 설치 창(크롬)이나 방법 안내', before.shown && (before.mode === 'prompt' ? after.mode !== 'prompt' : after.help.length > 10), JSON.stringify({ before, after }));
+    await page.evaluate(() => window.dispatchEvent(new Event('appinstalled'))); await wait(100);
+    ok('설치: 설치를 마치면 버튼을 숨김', await page.evaluate(() => document.querySelector('#install').classList.contains('hidden') && App.installMode() === ''));
+    ok('설치: 페이지 오류 없음', errors.length === 0, errors.join(' | '));
+    await page.close();
+  }
   await browser.close();
   console.log(`\n${pass}/${pass + fail} 통과`);
   process.exit(fail ? 1 : 0);
